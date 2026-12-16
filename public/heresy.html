@@ -4642,7 +4642,13 @@
                                 sellPrice = cq ? closeTxs.reduce((s, x) => s + ((x.price || 0) * (x.quantity || 0)), 0) / cq : null;
                                 sellDate = closeTxs.slice().sort((a, b) => a.date < b.date ? 1 : -1)[0].date;
                             }
-                            actions.push({ kind: 'update', identity: g.identity, label, account: g.account, subAccounts, holding: g, entryPrice, entryDate, quantity: g.quantity, appQty, appEntry, appAccount, accountChange, singleLot: matchLots.length === 1, appIdx: matchLots[0].idx, targetProfit, profitDiff, appEntryDate: appTrade.entry_date || null, appTargetProfit: appTrade.profit_exit, canSplit: matchLots.length === 1 && g.quantity < appQty - 0.01 && g.quantity > 0, sellDate, sellPrice });
+                            const closedLots = [];
+                            tradesData.forEach((ct, ci) => {
+                                if (!isTradeClosed(ct)) return;
+                                if (csvIdentity({ type: ct.type, ticker: ct.ticker, strike: ct.strike, expiration: ct.expiration, option_type: ct.option_type }) !== g.identity) return;
+                                closedLots.push({ idx: ci, quantity: ct.quantity, entry: ct.entry_price, entryDate: ct.entry_date, exitDate: ct.exit_date, exitPrice: ct.exit_price, account: ct.account || '' });
+                            });
+                            actions.push({ kind: 'update', closedLots, identity: g.identity, label, account: g.account, subAccounts, holding: g, entryPrice, entryDate, quantity: g.quantity, appQty, appEntry, appAccount, accountChange, singleLot: matchLots.length === 1, appIdx: matchLots[0].idx, targetProfit, profitDiff, appEntryDate: appTrade.entry_date || null, appTargetProfit: appTrade.profit_exit, canSplit: matchLots.length === 1 && g.quantity < appQty - 0.01 && g.quantity > 0, sellDate, sellPrice });
                         } else {
                             actions.push({ kind: 'ok', identity: g.identity, label, account: g.account, quantity: g.quantity });
                         }
@@ -4800,6 +4806,10 @@
                             if (tpDiff) fields.push(fl('Target profit', a.appTargetProfit != null ? money(a.appTargetProfit) : '<i>none</i>', money(a.targetProfit)));
                             if (!fields.length) fields.push('<div style="font-size:11px;color:#c60;">Minor difference only (below display precision)</div>');
                             let mode = '';
+                            (a.closedLots || []).forEach(c => {
+                                const dup = (a.entryDate && c.entryDate === a.entryDate) || (a.entryPrice && Math.abs(c.entry - a.entryPrice) / a.entryPrice <= 0.01);
+                                fields.push(`<div style="font-size:11px;color:${dup ? '#c62828' : '#2e7d32'};">${dup ? '⚠ Already in app as a CLOSED lot' : 'ℹ Also in app as a closed lot'}: ${c.quantity} @ ${money4(c.entry)}, entered ${esc(c.entryDate) || '?'}, exited ${esc(c.exitDate) || '?'}${c.exitPrice != null ? ' @ ' + money4(c.exitPrice) : ''}${dup ? ' — likely the lot the broker still shows; adding a new lot may duplicate it' : ''}</div>`);
+                            });
                             const dayGap = (a.entryDate && a.appEntryDate) ? Math.abs((new Date(a.entryDate) - new Date(a.appEntryDate)) / 86400000) : 0;
                             const newLotLikely = a.singleLot && prDiff && dateDiff && dayGap > 7;
                             if (newLotLikely) fields.push(`<div style="font-size:11px;color:#c60;">⚠ Entry date and price both differ (${Math.round(dayGap)} days apart) — this is probably a <b>different purchase</b> of the same contract, not a correction.</div>`);
