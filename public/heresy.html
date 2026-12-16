@@ -4785,18 +4785,20 @@
                             </tr>`;
                         } else if (a.kind === 'update') {
                             const qtyDiff = Math.abs(a.appQty - a.quantity) > 0.001;
-                            const prDiff = Math.abs(a.appEntry - a.entryPrice) > 0.005;
+                            const prDiff = a.entryPrice ? Math.abs(a.appEntry - a.entryPrice) / a.entryPrice > 0.01 : Math.abs(a.appEntry - a.entryPrice) > 0.00005;
+                            const money4 = v => isNaN(v) ? '—' : ('$' + Number(v).toFixed(4).replace(/0{1,2}$/, ''));
                             const dateDiff = !!(a.entryDate && a.entryDate !== a.appEntryDate);
                             const tpDiff = !!a.profitDiff;
                             const qtyChg = qtyDiff ? `${a.appQty} → <b>${a.quantity}</b>` : String(a.quantity);
-                            const prChg = prDiff ? `${money(a.appEntry)} → <b>${money(a.entryPrice)}</b>` : money(a.entryPrice);
+                            const prChg = prDiff ? `${money4(a.appEntry)} → <b>${money4(a.entryPrice)}</b>` : money(a.entryPrice);
                             const fl = (name, A, B) => `<div style="font-size:11px;color:#444;"><b>${name}:</b> ${A} → <b>${B}</b></div>`;
                             const fields = [];
                             if (qtyDiff) fields.push(fl('Quantity', a.appQty, a.quantity));
-                            if (prDiff) fields.push(fl('Entry price', money(a.appEntry), money(a.entryPrice)));
+                            if (prDiff) fields.push(fl('Entry price', money4(a.appEntry), money4(a.entryPrice)));
                             if (dateDiff) fields.push(fl('Entry date', esc(a.appEntryDate) || '<i>none</i>', esc(a.entryDate)));
                             if (a.accountChange) fields.push(fl('Account', esc(a.appAccount) || '<i>none</i>', esc(a.account)));
                             if (tpDiff) fields.push(fl('Target profit', a.appTargetProfit != null ? money(a.appTargetProfit) : '<i>none</i>', money(a.targetProfit)));
+                            if (!fields.length) fields.push('<div style="font-size:11px;color:#c60;">Minor difference only (below display precision)</div>');
                             let mode = '';
                             if (a.canSplit && a.singleLot) {
                                 const sold = a.appQty - a.quantity;
@@ -4892,7 +4894,7 @@
                                 tradesData.push(closedLot);
                             } else {
                                 t.quantity = a.quantity;
-                                if (Math.abs(a.appEntry - a.entryPrice) > 0.005) t.entry_price = csvRound2(a.entryPrice);
+                                if (a.entryPrice && Math.abs(a.appEntry - a.entryPrice) / a.entryPrice > 0.01) t.entry_price = csvRound2(a.entryPrice);
                             }
                             if (a.entryDate && a.entryDate !== a.appEntryDate) t.entry_date = a.entryDate;
                             if (a.accountChange && a.account) t.account = a.account;
