@@ -4634,7 +4634,15 @@
                         const accountChange = separateAccounts && !csvSameAccount(appAccount, g.account);
                         const profitDiff = targetProfit != null && matchLots[0] && tradesData[matchLots[0].idx] && Number(tradesData[matchLots[0].idx].profit_exit || 0) !== Number(targetProfit);
                         if (qtyDiff > 0.01 || priceRel > 0.01 || accountChange || profitDiff) {
-                            actions.push({ kind: 'update', identity: g.identity, label, account: g.account, subAccounts, holding: g, entryPrice, entryDate, quantity: g.quantity, appQty, appEntry, appAccount, accountChange, singleLot: matchLots.length === 1, appIdx: matchLots[0].idx, targetProfit, profitDiff });
+                            const appTrade = tradesData[matchLots[0].idx] || {};
+                            const closeTxs = (txById.get(g.identity) || []).filter(t => t.action === 'close' && t.date);
+                            let sellDate = null, sellPrice = null;
+                            if (closeTxs.length) {
+                                const cq = closeTxs.reduce((s, x) => s + (x.quantity || 0), 0);
+                                sellPrice = cq ? closeTxs.reduce((s, x) => s + ((x.price || 0) * (x.quantity || 0)), 0) / cq : null;
+                                sellDate = closeTxs.slice().sort((a, b) => a.date < b.date ? 1 : -1)[0].date;
+                            }
+                            actions.push({ kind: 'update', identity: g.identity, label, account: g.account, subAccounts, holding: g, entryPrice, entryDate, quantity: g.quantity, appQty, appEntry, appAccount, accountChange, singleLot: matchLots.length === 1, appIdx: matchLots[0].idx, targetProfit, profitDiff, appEntryDate: appTrade.entry_date || null, appTargetProfit: appTrade.profit_exit, canSplit: matchLots.length === 1 && g.quantity < appQty - 0.01 && g.quantity > 0, sellDate, sellPrice });
                         } else {
                             actions.push({ kind: 'ok', identity: g.identity, label, account: g.account, quantity: g.quantity });
                         }
@@ -4757,7 +4765,7 @@
                 if (changes.length) {
                     html += `<table class="csv-plan-table">
                         <thead><tr>
-                            <th style="text-align:left;border-bottom:1px solid #ddd;padding:3px 6px;"><input type="checkbox" id="csvSelectAll" checked title="Select/clear all"></th>
+                            <th style="text-align:left;border-bottom:1px solid #ddd;padding:3px 6px;"><input type="checkbox" id="csvSelectAll" title="Select/clear all"></th>
                             ${['Action','Trade','Account','Qty','Entry','Entry date','Category / note'].map(h => `<th style="text-align:left;border-bottom:1px solid #ddd;padding:3px 6px;">${h}</th>`).join('')}
                         </tr></thead><tbody>`;
                     changes.forEach(a => {
@@ -4766,7 +4774,7 @@
                             const targ = a.targetProfit != null ? `<div style="font-size:11px;color:#666;">Target ${money(a.targetProfit)}</div>` : '';
                             const catOptions = buildCategoryOptions(defCat, false);
                             html += `<tr>
-                                <td><input type="checkbox" class="csv-apply" data-idx="${i}" checked></td>
+                                <td><input type="checkbox" class="csv-apply" data-idx="${i}"></td>
                                 <td>${badge('ADD', '#28a745')}</td>
                                 <td>${esc(a.label)}</td>
                                 <td title="${esc(a.subAccounts)}">${esc(a.account)}</td>
@@ -4776,25 +4784,42 @@
                                 <td><select class="csv-cat" data-idx="${i}">${catOptions}</select>${targ}</td>
                             </tr>`;
                         } else if (a.kind === 'update') {
-                            const qtyChg = Math.abs(a.appQty - a.quantity) > 0.001 ? `${a.appQty} → <b>${a.quantity}</b>` : String(a.quantity);
-                            const prChg = Math.abs(a.appEntry - a.entryPrice) > 0.005 ? `${money(a.appEntry)} → <b>${money(a.entryPrice)}</b>` : money(a.entryPrice);
-                            const targetText = a.targetProfit != null ? `<div style="font-size:11px;color:#666;">Target ${money(a.targetProfit)}</div>` : '';
+                            const qtyDiff = Math.abs(a.appQty - a.quantity) > 0.001;
+                            const prDiff = Math.abs(a.appEntry - a.entryPrice) > 0.005;
+                            const dateDiff = !!(a.entryDate && a.entryDate !== a.appEntryDate);
+                            const tpDiff = !!a.profitDiff;
+                            const qtyChg = qtyDiff ? `${a.appQty} → <b>${a.quantity}</b>` : String(a.quantity);
+                            const prChg = prDiff ? `${money(a.appEntry)} → <b>${money(a.entryPrice)}</b>` : money(a.entryPrice);
+                            const fl = (name, A, B) => `<div style="font-size:11px;color:#444;"><b>${name}:</b> ${A} → <b>${B}</b></div>`;
+                            const fields = [];
+                            if (qtyDiff) fields.push(fl('Quantity', a.appQty, a.quantity));
+                            if (prDiff) fields.push(fl('Entry price', money(a.appEntry), money(a.entryPrice)));
+                            if (dateDiff) fields.push(fl('Entry date', esc(a.appEntryDate) || '<i>none</i>', esc(a.entryDate)));
+                            if (a.accountChange) fields.push(fl('Account', esc(a.appAccount) || '<i>none</i>', esc(a.account)));
+                            if (tpDiff) fields.push(fl('Target profit', a.appTargetProfit != null ? money(a.appTargetProfit) : '<i>none</i>', money(a.targetProfit)));
+                            let mode = '';
+                            if (a.canSplit && a.singleLot) {
+                                const sold = a.appQty - a.quantity;
+                                mode = `<div style="margin-top:4px;"><select class="csv-mode" data-idx="${i}" style="font-size:11px;">
+                                    <option value="adjust">Adjust qty/basis only</option>
+                                    <option value="sold">Sold ${sold} — close ${sold}${a.sellPrice != null ? ' @ ' + money(a.sellPrice) : ''}, keep ${a.quantity} open</option></select></div>`;
+                            }
                             const note = a.singleLot ? '<span style="color:#888">reconcile to broker</span>' : '<span style="color:#c60">multi-lot — edit manually</span>';
                             html += `<tr>
-                                <td><input type="checkbox" class="csv-apply" data-idx="${i}" ${a.singleLot ? 'checked' : 'disabled'}></td>
+                                <td><input type="checkbox" class="csv-apply" data-idx="${i}" ${a.singleLot ? '' : 'disabled'}></td>
                                 <td>${badge('UPDATE', '#e8890c')}</td>
                                 <td>${esc(a.label)}</td>
-                                <td title="${esc(a.subAccounts)}">${acctCell(a)}</td>
+                                <td title="${esc(a.subAccounts)}">${esc(a.account)}</td>
                                 <td>${qtyChg}</td>
                                 <td>${prChg}</td>
                                 <td>${a.entryDate || ''}</td>
-                                <td>${note}${targetText}</td>
+                                <td>${note}${fields.join('')}${mode}</td>
                             </tr>`;
                         } else if (a.kind === 'close') {
                             const qtyNote = (a.closeQty != null && Math.abs((a.closeQty || 0) - a.quantity) > 0.01) ? ` <span style="color:#c60">(history sold ${a.closeQty})</span>` : '';
                             const priceCell = (a.exitPrice != null) ? `${money(a.appEntry)} → <b>exit ${money(a.exitPrice)}</b>` : `${money(a.appEntry)} → <span style="color:#c60">exit ?</span>`;
                             html += `<tr>
-                                <td><input type="checkbox" class="csv-apply" data-idx="${i}" checked></td>
+                                <td><input type="checkbox" class="csv-apply" data-idx="${i}"></td>
                                 <td>${badge('CLOSE', '#8e44ad')}</td>
                                 <td>${esc(a.label)}</td>
                                 <td>${esc(a.account)}</td>
@@ -4805,7 +4830,7 @@
                             </tr>`;
                         } else if (a.kind === 'cashflow_add') {
                             html += `<tr>
-                                <td><input type="checkbox" class="csv-apply" data-idx="${i}" checked></td>
+                                <td><input type="checkbox" class="csv-apply" data-idx="${i}"></td>
                                 <td>${badge('CASHFLOW', '#1565c0')}</td>
                                 <td>${esc(a.label)}</td>
                                 <td>${esc(a.account)}</td>
@@ -4857,11 +4882,21 @@
                     } else if (a.kind === 'update' && a.singleLot) {
                         const t = tradesData[a.appIdx];
                         if (t) {
-                            t.quantity = a.quantity;
-                            t.entry_price = csvRound2(a.entryPrice);
-                            if (a.entryDate) t.entry_date = a.entryDate;
-                            if (a.account) t.account = a.account;
-                            if (a.targetProfit != null) t.profit_exit = a.targetProfit;
+                            const modeSel = document.querySelector(`select.csv-mode[data-idx="${cb.dataset.idx}"]`);
+                            const sold = modeSel && modeSel.value === 'sold';
+                            if (sold) {
+                                const soldQty = a.appQty - a.quantity;
+                                const closedLot = { ...t, quantity: soldQty, exit_date: a.sellDate || toDateInputValue(new Date()), exit_price: a.sellPrice != null ? csvRound2(a.sellPrice) : null, sell_order_placed: false };
+                                if (Array.isArray(t.cashflow)) delete closedLot.cashflow;
+                                t.quantity = a.quantity;
+                                tradesData.push(closedLot);
+                            } else {
+                                t.quantity = a.quantity;
+                                if (Math.abs(a.appEntry - a.entryPrice) > 0.005) t.entry_price = csvRound2(a.entryPrice);
+                            }
+                            if (a.entryDate && a.entryDate !== a.appEntryDate) t.entry_date = a.entryDate;
+                            if (a.accountChange && a.account) t.account = a.account;
+                            if (a.profitDiff && a.targetProfit != null) t.profit_exit = a.targetProfit;
                             updated++;
                         }
                     } else if (a.kind === 'close') {
