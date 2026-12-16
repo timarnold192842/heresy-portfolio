@@ -4094,6 +4094,7 @@
                 return parseFloat(cleaned);
             }
             function csvRound2(v) { return Math.round(v * 100) / 100; }
+            function csvRound4(v) { return Math.round(v * 10000) / 10000; }
             function csvColIdx(cols, name) { return cols.findIndex(c => c.toLowerCase().indexOf(name.toLowerCase()) >= 0); }
             function csvIdFields(p) {
                 const o = { type: p.type, ticker: p.ticker };
@@ -4893,7 +4894,7 @@
                     if (a.kind === 'add') {
                         const sel = document.querySelector(`select.csv-cat[data-idx="${cb.dataset.idx}"]`);
                         const cat = sel ? sel.value : document.getElementById('csvDefaultCategory').value;
-                        const trade = { type: a.holding.type, ticker: a.holding.ticker, quantity: a.quantity, entry_price: csvRound2(a.entryPrice), entry_date: a.entryDate || toDateInputValue(new Date()), exit_date: null, exit_price: null, entry_goal: null, profit_exit: a.targetProfit ?? null, loss_exit: null, sell_order_placed: false, category: cat, account: a.account || '' };
+                        const trade = { type: a.holding.type, ticker: a.holding.ticker, quantity: a.quantity, entry_price: csvRound4(a.entryPrice), entry_date: a.entryDate || toDateInputValue(new Date()), exit_date: null, exit_price: null, entry_goal: null, profit_exit: a.targetProfit ?? null, loss_exit: null, sell_order_placed: false, category: cat, account: a.account || '' };
                         if (a.holding.type === 'option') { trade.expiration = a.holding.expiration; trade.strike = Number(a.holding.strike); trade.option_type = a.holding.option_type; }
                         tradesData.push(trade);
                         createdByPlanIdx.set(+cb.dataset.idx, tradesData.length - 1);
@@ -4905,12 +4906,12 @@
                             const modeVal = modeSel ? modeSel.value : 'adjust';
                             const sold = modeVal === 'sold';
                             if (modeVal === 'replace' || modeVal === 'addlot') {
-                                const newLot = { ...t, quantity: modeVal === 'replace' ? a.quantity : a.quantity - a.appQty, entry_price: csvRound2(a.entryPrice), entry_date: a.entryDate, exit_date: null, exit_price: null, sell_order_placed: false, account: a.account || t.account || '' };
+                                const newLot = { ...t, quantity: modeVal === 'replace' ? a.quantity : a.quantity - a.appQty, entry_price: csvRound4(a.entryPrice), entry_date: a.entryDate, exit_date: null, exit_price: null, sell_order_placed: false, account: a.account || t.account || '' };
                                 delete newLot.cashflow;
                                 if (a.targetProfit != null) newLot.profit_exit = a.targetProfit;
                                 if (modeVal === 'replace') {
                                     t.exit_date = a.sellDate || a.entryDate;
-                                    t.exit_price = a.sellPrice != null ? csvRound2(a.sellPrice) : null;
+                                    t.exit_price = a.sellPrice != null ? csvRound4(a.sellPrice) : null;
                                 }
                                 tradesData.push(newLot);
                                 updated++;
@@ -4918,13 +4919,13 @@
                             }
                             if (sold) {
                                 const soldQty = a.appQty - a.quantity;
-                                const closedLot = { ...t, quantity: soldQty, exit_date: a.sellDate || toDateInputValue(new Date()), exit_price: a.sellPrice != null ? csvRound2(a.sellPrice) : null, sell_order_placed: false };
+                                const closedLot = { ...t, quantity: soldQty, exit_date: a.sellDate || toDateInputValue(new Date()), exit_price: a.sellPrice != null ? csvRound4(a.sellPrice) : null, sell_order_placed: false };
                                 if (Array.isArray(t.cashflow)) delete closedLot.cashflow;
                                 t.quantity = a.quantity;
                                 tradesData.push(closedLot);
                             } else {
                                 t.quantity = a.quantity;
-                                if (a.entryPrice && Math.abs(a.appEntry - a.entryPrice) / a.entryPrice > 0.01) t.entry_price = csvRound2(a.entryPrice);
+                                if (a.entryPrice && Math.abs(a.appEntry - a.entryPrice) / a.entryPrice > 0.01) t.entry_price = csvRound4(a.entryPrice);
                             }
                             if (a.entryDate && a.entryDate !== a.appEntryDate) t.entry_date = a.entryDate;
                             if (a.accountChange && a.account) t.account = a.account;
@@ -4933,7 +4934,7 @@
                         }
                     } else if (a.kind === 'close') {
                         const t = tradesData[a.appIdx];
-                        if (t) { if (a.exitDate) t.exit_date = a.exitDate; if (a.exitPrice != null) t.exit_price = csvRound2(a.exitPrice); closed++; }
+                        if (t) { if (a.exitDate) t.exit_date = a.exitDate; if (a.exitPrice != null) t.exit_price = csvRound4(a.exitPrice); closed++; }
                     } else if (a.kind === 'cashflow_add') {
                         let targetIdx = a.appIdx;
                         if (targetIdx == null && a.parentPlanIdx != null) targetIdx = createdByPlanIdx.get(a.parentPlanIdx);
