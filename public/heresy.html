@@ -4800,11 +4800,18 @@
                             if (tpDiff) fields.push(fl('Target profit', a.appTargetProfit != null ? money(a.appTargetProfit) : '<i>none</i>', money(a.targetProfit)));
                             if (!fields.length) fields.push('<div style="font-size:11px;color:#c60;">Minor difference only (below display precision)</div>');
                             let mode = '';
-                            if (a.canSplit && a.singleLot) {
+                            const dayGap = (a.entryDate && a.appEntryDate) ? Math.abs((new Date(a.entryDate) - new Date(a.appEntryDate)) / 86400000) : 0;
+                            const newLotLikely = a.singleLot && prDiff && dateDiff && dayGap > 7;
+                            if (newLotLikely) fields.push(`<div style="font-size:11px;color:#c60;">⚠ Entry date and price both differ (${Math.round(dayGap)} days apart) — this is probably a <b>different purchase</b> of the same contract, not a correction.</div>`);
+                            if (a.singleLot && (a.canSplit || newLotLikely)) {
                                 const sold = a.appQty - a.quantity;
-                                mode = `<div style="margin-top:4px;"><select class="csv-mode" data-idx="${i}" style="font-size:11px;">
-                                    <option value="adjust">Adjust qty/basis only</option>
-                                    <option value="sold">Sold ${sold} — close ${sold}${a.sellPrice != null ? ' @ ' + money(a.sellPrice) : ''}, keep ${a.quantity} open</option></select></div>`;
+                                const opts = ['<option value="adjust">Same lot — overwrite qty/price/date</option>'];
+                                if (a.canSplit) opts.push(`<option value="sold">Sold ${sold} — close ${sold}${a.sellPrice != null ? ' @ ' + money(a.sellPrice) : ''}, keep ${a.quantity} open</option>`);
+                                if (newLotLikely) {
+                                    opts.push(`<option value="replace"${a.canSplit ? '' : ' selected'}>Old lot closed${a.sellPrice != null ? ' @ ' + money(a.sellPrice) : ''} — add new lot ${a.quantity} @ ${money(a.entryPrice)} on ${esc(a.entryDate)}</option>`);
+                                    if (a.quantity > a.appQty + 0.001) opts.push(`<option value="addlot">Keep old lot — add ${+(a.quantity - a.appQty).toFixed(4)} new @ ${money(a.entryPrice)} on ${esc(a.entryDate)}</option>`);
+                                }
+                                mode = `<div style="margin-top:4px;"><select class="csv-mode" data-idx="${i}" style="font-size:11px;max-width:320px;">${opts.join('')}</select></div>`;
                             }
                             const note = a.singleLot ? '<span style="color:#888">reconcile to broker</span>' : '<span style="color:#c60">multi-lot — edit manually</span>';
                             html += `<tr>
@@ -4885,7 +4892,20 @@
                         const t = tradesData[a.appIdx];
                         if (t) {
                             const modeSel = document.querySelector(`select.csv-mode[data-idx="${cb.dataset.idx}"]`);
-                            const sold = modeSel && modeSel.value === 'sold';
+                            const modeVal = modeSel ? modeSel.value : 'adjust';
+                            const sold = modeVal === 'sold';
+                            if (modeVal === 'replace' || modeVal === 'addlot') {
+                                const newLot = { ...t, quantity: modeVal === 'replace' ? a.quantity : a.quantity - a.appQty, entry_price: csvRound2(a.entryPrice), entry_date: a.entryDate, exit_date: null, exit_price: null, sell_order_placed: false, account: a.account || t.account || '' };
+                                delete newLot.cashflow;
+                                if (a.targetProfit != null) newLot.profit_exit = a.targetProfit;
+                                if (modeVal === 'replace') {
+                                    t.exit_date = a.sellDate || a.entryDate;
+                                    t.exit_price = a.sellPrice != null ? csvRound2(a.sellPrice) : null;
+                                }
+                                tradesData.push(newLot);
+                                updated++;
+                                return;
+                            }
                             if (sold) {
                                 const soldQty = a.appQty - a.quantity;
                                 const closedLot = { ...t, quantity: soldQty, exit_date: a.sellDate || toDateInputValue(new Date()), exit_price: a.sellPrice != null ? csvRound2(a.sellPrice) : null, sell_order_placed: false };
