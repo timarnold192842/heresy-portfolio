@@ -838,9 +838,9 @@
                 --success-hover: #15803d;
                 --danger: #dc2626;
                 --pos: #15803d;
-                --pos-bg: #effbf3;
+                --pos-bg: #d9f3e2;
                 --neg: #b91c1c;
-                --neg-bg: #fdf1f1;
+                --neg-bg: #fadede;
                 --radius: 12px;
                 --radius-sm: 8px;
                 --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.07);
@@ -1159,11 +1159,11 @@
             table.trade-table .summary-row td { background: var(--surface-2); font-weight: 700; border-bottom: 1px solid var(--border); }
             table.trade-table .positive, table.trade-table .summary-row td.positive { background-color: var(--pos-bg); color: var(--pos); }
             table.trade-table .negative, table.trade-table .summary-row td.negative { background-color: var(--neg-bg); color: var(--neg); }
-            table.trade-table .expires-soon { background-color: #fff4e5; color: #b45309; }
+            table.trade-table .expires-soon { background-color: #ffe8c2; color: #b45309; }
             table.trade-table tr:hover td:not(.summary-row td) { background-color: #f5f8fc; }
-            table.trade-table tr:hover td.positive:not(.summary-row td) { background-color: #e3f7ea; }
-            table.trade-table tr:hover td.negative:not(.summary-row td) { background-color: #fbe4e4; }
-            table.trade-table tr:hover td.expires-soon:not(.summary-row td) { background-color: #ffecd1; }
+            table.trade-table tr:hover td.positive:not(.summary-row td) { background-color: #c4ebd1; }
+            table.trade-table tr:hover td.negative:not(.summary-row td) { background-color: #f6c8c8; }
+            table.trade-table tr:hover td.expires-soon:not(.summary-row td) { background-color: #ffdca3; }
             table.trade-table .summary-row td:hover { background-color: var(--surface-2); }
             table.trade-table .summary-row td.positive:hover { background-color: var(--pos-bg); }
             table.trade-table .summary-row td.negative:hover { background-color: var(--neg-bg); }
@@ -1630,7 +1630,7 @@
             .app-subtitle { overflow: hidden; text-overflow: ellipsis; }
             #syncText { overflow: hidden; text-overflow: ellipsis; }
             .app-actions { margin-left: auto; }
-            .split-btn #refreshBtn { width: 176px; min-width: 176px; max-width: 176px; }
+            .split-btn #refreshBtn { width: auto; min-width: 0; max-width: 176px; padding: 0 14px; }
             .alerts-btn { width: 40px; padding: 0; font-size: 16px; }
             .alerts-badge { top: -6px; right: -6px; }
             .app-progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
@@ -5882,7 +5882,7 @@
             function gtBuildReport(category) {
                 const sh = ensureSignalSheets()[category];
                 if (!sh) return null;
-                return HeresySignals.buildGroundTruthReport({ open: sh.open || [], closed: sh.closed || [], updatedText: sh.sheetUpdated }, tradesData, { category, today: todayIso() });
+                return HeresySignals.buildGroundTruthReport({ open: sh.open || [], closed: sh.closed || [], updatedText: sh.sheetUpdated }, tradesData, { category, today: todayIso(), otherSheets: ensureSignalSheets() });
             }
             function gtAgo(iso) {
                 const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -6031,6 +6031,7 @@
                             : `${L}: sheet still open \u2014 you closed${on(a.lastExitDate)}${at(a.avgExit)} (${entered})`;
                     case 'app_mixed': return `${L}: ${escHtml(r.note)} (${entered})`;
                     case 'app_only_open': return `${L} is in your ${escHtml(category)} list but not on the sheet \u2014 you hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'app_other_sheet': return `${L} is in your ${escHtml(category)} list but is on the <b>${escHtml(r.sheetCategory)}</b> sheet (${entered})`;
                     case 'other_category': return `${L} is on the sheet; in your app under <b>${escHtml(r.otherCategory)}</b> (${entered})`;
                     default: return L;
                 }
@@ -6081,8 +6082,8 @@
                     `<div>${c.targetUpdates} target update${c.targetUpdates === 1 ? '' : 's'}</div></div>`;
 
                 const by = st => rep.rows.filter(r => r.status === st);
-                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category'].includes(r.status));
-                const discHtml = gtCap('disc', disc, r => `<div class="gt-item"><div class="gt-item-text">${gtDiscText(r, GT.category)}</div><div class="gt-item-actions">${gtOpenButtons(r)}${r.status === 'other_category' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-idx="${r.idx.join(',')}">Move to ${escHtml(GT.category)}</button>` : ''}</div></div>`);
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet'].includes(r.status));
+                const discHtml = gtCap('disc', disc, r => `<div class="gt-item"><div class="gt-item-text">${gtDiscText(r, GT.category)}</div><div class="gt-item-actions">${gtOpenButtons(r)}${r.status === 'other_category' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-idx="${r.idx.join(',')}">Move to ${escHtml(GT.category)}</button>` : r.status === 'app_other_sheet' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-cat="${escHtml(r.sheetCategory)}" data-idx="${r.idx.join(',')}">Move to ${escHtml(r.sheetCategory)}</button>` : ''}</div></div>`);
 
                 const entryRows = rep.rows.filter(r => (r.status === 'open_both' || r.status === 'closed_both') && r.entry);
                 const openE = entryRows.filter(r => r.status === 'open_both');
@@ -6129,7 +6130,7 @@
                 const c = rep.counts, strip = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
                 const L = [`Ground truth \u2014 ${rep.category}${rep.sheetUpdated ? ` (${rep.sheetUpdated})` : ''}`,
                     `Sheet: ${c.sheetOpen} open, ${c.sheetClosed} closed | You: ${c.appOpen} open, ${c.appClosed} closed | matched open ${c.matchedOpen}, matched closed ${c.matchedClosed} | ${c.discrepancies} discrepancies | ${c.targetUpdates} target updates`, '', 'DISCREPANCIES'];
-                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category'].includes(r.status));
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet'].includes(r.status));
                 disc.forEach(r => L.push(`- ${strip(gtDiscText(r, rep.category))}`));
                 if (!disc.length) L.push('- none');
                 L.push('', 'ENTRIES (yours vs. the sheet)');
@@ -6140,6 +6141,11 @@
                 const ups = gtUpdates(rep);
                 ups.forEach(({ u, row }) => L.push(`- ${row.label}: ${Object.entries(u.fields).map(([f, v]) => `${GT_FIELD_LABELS[f]} ${f === 'signal_date' ? gtDate(v) : money2(v)}`).join(', ')}`));
                 if (!ups.length) L.push('- all targets match the sheet');
+                const listOf = (title, rows, f) => { L.push('', title); if (!rows.length) L.push('- none'); rows.forEach(r => L.push(`- ${f(r)}`)); };
+                const rowsOf = st => rep.rows.filter(r => r.status === st);
+                listOf('OPEN ON THE SHEET, NOT TAKEN', rowsOf('sheet_only_open'), r => `${r.label} (opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)})`);
+                listOf('IN THE APP, NOT ON THE SHEET (CLOSED)', rowsOf('app_only_closed'), r => `${r.label} ×${gtQty(r.app.qty)}, entered ${gtDate(r.app.firstEntryDate)} at ${gtMoney(r.app.avgEntry)}, ${r.app.expiredUnrecorded ? `expired ${gtDate(r.app.lastExitDate)}` : `exited ${gtDate(r.app.lastExitDate)} at ${gtMoney(r.app.avgExit)}`}`);
+                listOf('CLOSED ON THE SHEET, NEVER TAKEN', rowsOf('sheet_only_closed'), r => `${r.label} (${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)})`);
                 return L.join('\n');
             }
 
@@ -6194,12 +6200,13 @@
                     else if (act === 'open-trade') showEditTradeModal(+b.dataset.idx);
                     else if (act === 'move') {
                         const idxs = b.dataset.idx.split(',').map(Number);
-                        idxs.forEach(i => { if (tradesData[i]) tradesData[i].category = GT.category; });
+                        const dest = b.dataset.cat || GT.category;
+                        idxs.forEach(i => { if (tradesData[i]) tradesData[i].category = dest; });
                         saveState();
                         refreshAllViews();
                         refreshAlerts();
                         gtRenderReport();
-                        showToast(`Moved to ${GT.category}.`, 'success');
+                        showToast(`Moved to ${dest}.`, 'success');
                     }
                 });
                 root.addEventListener('change', e => {

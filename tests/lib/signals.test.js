@@ -388,3 +388,12 @@ test('ground truth: real sample sheet against a synthetic portfolio', { skip: !f
   assert.equal(r.rows.length, parsed.open.length + parsed.closed.length + 1);
   assert.equal(r.rows.find((x) => x.status === 'open_both').entry.verdict, 'same');
 });
+
+test('ground truth: app-only trade that is on another category sheet is flagged', () => {
+  const t = gopt({ ticker: 'ZZ', expiration: '06/18/2027', strike: 5, option_type: 'C', entry_date: '2026-11-02' });
+  const other = { open: [sig({ ticker: 'ZZ', key: 'ZZ|2027-06-18|5|C', option_type: 'C', expiration: '2027-06-18', strike: 5, opened: '2026-11-01', entry: 10 })], closed: [] };
+  const r = gt({}, [t], { otherSheets: { Resource: other } });
+  assert.equal(r.rows[0].status, 'app_other_sheet');
+  assert.equal(r.rows[0].sheetCategory, 'Resource');
+  assert.equal(r.counts.discrepancies, 1);
+});

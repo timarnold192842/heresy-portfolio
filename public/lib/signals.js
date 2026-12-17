@@ -265,7 +265,7 @@
   }
 
   const ROW_RANK = { discrepancy: 0, open_both: 1, sheet_only_open: 2, closed_both: 3, app_only_closed: 4, sheet_only_closed: 5 };
-  const DISCREPANCIES = new Set(['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category']);
+  const DISCREPANCIES = new Set(['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet']);
   const SLACK_DAYS = 7;
   const NEAR_DAYS = 45;
 
@@ -413,8 +413,24 @@
       if (!orphanGroups.has(k)) orphanGroups.set(k, []);
       orphanGroups.get(k).push(l);
     }
+    const otherSigs = [];
+    for (const [cat, sh] of Object.entries(o.otherSheets || {})) {
+      if (cat === category || !sh) continue;
+      for (const [list, state] of [[sh.open, 'open'], [sh.closed, 'closed']]) {
+        for (const x of list || []) otherSigs.push({ cat, sig: { sig: x, state, key: x.key || identityKey(x), opened: x.opened, closed: state === 'closed' ? x.closed || null : null } });
+      }
+    }
     for (const lots of orphanGroups.values()) {
       const app = summarizeLots(lots, today);
+      const cands = otherSigs.filter((c) => c.sig.key === lots[0].key);
+      const hit = cands.find((c) => pickSignal(lots[0], cands.filter((d) => d.cat === c.cat).map((d) => d.sig), today));
+      if (hit) {
+        rows.push({
+          status: 'app_other_sheet', key: lots[0].key, label: longLabel(lots[0].trade), signal: null, idx: lots.map((l) => l.idx),
+          sheet: null, app, entry: null, exit: null, updates: [], sheetCategory: hit.cat
+        });
+        continue;
+      }
       rows.push({
         status: app.state === 'open' ? 'app_only_open' : 'app_only_closed', key: lots[0].key, label: longLabel(lots[0].trade), signal: null, idx: lots.map((l) => l.idx),
         sheet: null, app, entry: null, exit: null, updates: []

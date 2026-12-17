@@ -94,7 +94,7 @@ The report, per category:
 * **Summary**: open/closed counts on the sheet and in the app, how many match.
 * **Discrepancies**: sheet closed but still held; sheet open but closed in the app; expired with
   no exit recorded; in the app but not on the sheet; on the sheet but filed under another
-  category (with "Move to").
+  category (with "Move to"); in the app under this category but on another category's stored sheet (with "Move to").
 * **Entries, yours vs. the sheet**: price difference with a verdict (same within 5%, paid more,
   paid less) and days late; for closed trades also exit vs. exit.
 * **Targets**: the sheet's target exit and target share price against the trade's, with
