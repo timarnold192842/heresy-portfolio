@@ -2,6 +2,8 @@
 
 A single-file dashboard (`public/heresy.html`, vanilla JS, no build step) for tracking trades, plus a small Cloudflare Worker (`server/`) that serves it, keeps your portfolio in sync across devices, and brokers Plaid account linking.
 
+See [docs/DESIGN.md](docs/DESIGN.md) for the design, decisions and roadmap.
+
 ## Architecture
 
 - **Worker (`server/`)** — serves `public/` as static assets and exposes `/api/*`: sign-in, the portfolio state (Cloudflare D1, with revision history), and Plaid. See [`server/README.md`](server/README.md) for the API and secrets.
