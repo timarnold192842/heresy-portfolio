@@ -46,6 +46,7 @@
   const MONEY = '\\$[\\d,]+\\.\\d{2}';
   const OPT_MONEY = `(${MONEY}|–)`;
   const PCT = '([-+]?[\\d,]+(?:\\.\\d+)? %|–)';
+  const ANY = '(\\$[\\d,]+\\.\\d{2}|–|[-+]?[\\d,]+(?:\\.\\d+)? %)';
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const num = (s) => (s == null || s === '–' ? null : Number(String(s).replace(/[$,%\s]/g, '')));
@@ -82,23 +83,36 @@
   }
 
   function parseOpenRow(chunk, allowBadge) {
-    const re = new RegExp(`^(${DATE})${allowBadge ? '(NEW)?' : '()'}(\\$?[A-Z][A-Z.]*?)${EXP}${STRIKE}(Call|Put|Shares)(${MONEY})${OPT_MONEY}${PCT}${OPT_MONEY}${OPT_MONEY}${OPT_MONEY}(View|–)(.*)$`);
+    const re = new RegExp(`^(${DATE})${allowBadge ? '(NEW)?' : '()'}(\\$?[A-Z][A-Z.]*?)${EXP}${STRIKE}(Call|Put|Shares)(${MONEY})${OPT_MONEY}${ANY}${ANY}${OPT_MONEY}${OPT_MONEY}(View|–)(.*)$`);
     const m = re.exec(chunk);
     if (!m) return null;
+    // Some sheets list Current Price before Current Gain/Loss; tell them apart by the % sign.
+    const pctFirst = /%/.test(m[9]);
+    const pctTok = pctFirst ? m[9] : m[10];
+    const priceTok = pctFirst ? m[10] : m[9];
     const ticker = cleanTicker(m[3]);
     const roots = [...new Set([ticker, ticker.replace(/\./g, '')])].map(esc).join('|');
     const sym = new RegExp(`^(.*?)\\$?(?:${roots})\\d{6}(?:[CP]|Shares)\\d{8}$`).exec(m[14]);
     if (!sym) return null;
     return buildSignal({
-      opened: m[1], isNew: m[2] === 'NEW', ticker, exp: m[4], strike: m[5], cp: m[6], entry: m[7], target: m[8], pct: m[9],
-      price: m[10], targetShare: m[11], sharePrice: m[12], notes: m[13], name: sym[1].trim(), status: 'open'
+      opened: m[1], isNew: m[2] === 'NEW', ticker, exp: m[4], strike: m[5], cp: m[6], entry: m[7], target: m[8], pct: pctTok,
+      price: priceTok, targetShare: m[11], sharePrice: m[12], notes: m[13], name: sym[1].trim(), status: 'open'
     });
   }
 
   function parseClosedRow(chunk) {
     const re = new RegExp(`^(${DATE})(${DATE})(\\$?[A-Z][A-Z.]*?)${STRIKE}(Call|Put|Shares)(${MONEY})(${MONEY}|–)${PCT}${EXP}(View|–)?`);
-    const m = re.exec(chunk);
-    if (!m) return null;
+    let m = re.exec(chunk);
+    if (!m) {
+      // Layout with Expiration Date before Strike and no trailing expiration column.
+      const re2 = new RegExp(`^(${DATE})(${DATE})(\\$?[A-Z][A-Z.]*?)${EXP}${STRIKE}(Call|Put|Shares)(${MONEY})(${MONEY}|–)${PCT}(View|–)?`);
+      const n = re2.exec(chunk);
+      if (!n) return null;
+      return buildSignal({
+        closed: n[1], opened: n[2], ticker: cleanTicker(n[3]), exp: n[4], strike: n[5], cp: n[6], entry: n[7], exit: n[8], pct: n[9],
+        notes: n[10], status: 'closed'
+      });
+    }
     return buildSignal({
       closed: m[1], opened: m[2], ticker: cleanTicker(m[3]), strike: m[4], cp: m[5], entry: m[6], exit: m[7], pct: m[8], exp: m[9],
       notes: m[10], status: 'closed'
@@ -141,7 +155,7 @@
     }
 
     if (closedMarker) {
-      const hdr = /Expiration Date[▲▼↑↓\s]*Notes[▲▼↑↓\s]*/.exec(closedText);
+      const hdr = /Expiration Date[▲▼↑↓\s]*Notes[▲▼↑↓\s]*/.exec(closedText) || /Percent Gain\/Loss[▲▼↑↓\s]*(?:Notes[▲▼↑↓\s]*)?/i.exec(closedText);
       if (!hdr) out.warnings.push('Closed table header not found');
       const body = hdr ? closedText.slice(hdr.index + hdr[0].length) : closedText;
       for (const chunk of splitAt(body, new RegExp(`(?=${DATE}${DATE})`, 'g'))) {

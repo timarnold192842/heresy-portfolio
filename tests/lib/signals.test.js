@@ -403,3 +403,25 @@ test('ground truth: ticker punctuation does not block a match', () => {
   const t = gopt({ ticker: 'BRKB', expiration: '06/18/2027', strike: 5, option_type: 'C', entry_date: '2026-11-02' });
   assert.equal(gt({ open: [s] }, [t]).rows[0].status, 'open_both');
 });
+
+test('parser: layout with Current Price before Gain/Loss and Expiration before Strike', () => {
+  const text = [
+    'Table of Open and Closed Trades', 'Open Positions', 'Updated Dec 16, 2026 at 10:03 PM EST · prices may be delayed',
+    'Date Opened▲\tTicker▲\tExpiration Date▲\tStrike▲\tC/P/S▲\tEntry Price▲\tTarget Exit▲\tCurrent Price▲\tCurrent Gain/Loss▲\tTarget Share Price▲\tToday\'s Share Price▲\tNotes▲\tStock Name▲\tOption Symbol▲',
+    'Dec 16, 2026', 'NEW', 'TLN\t21 May 2027\t$450\tCall\t$30.00\t$150.00\t$31.00\t3.3 %\t$600.00\t$375.30\tView\tTalen Energy Corp\tTLN270521C00450000',
+    'Dec 3, 2026\tRAL\t21 May 2027\t$75\tCall\t$12.25\t$50.00\t$9.30\t-24.1 %\t$125.00\t$72.65\t–\tRalliant Corp\tRAL270521C00075000',
+    'Closed Trades', 'Average Trade Performance: -9.1 %', '2 closed trades',
+    'Date Closed▲\tDate Opened▲\tTicker▲\tExpiration Date▲\tStrike▲\tC/P/S▲\tEntry Price▲\tExit Price▲\tPercent Gain/Loss▲\tnotes▲',
+    'Nov 25, 2026\tNov 20, 2026\tXLB\t19 Mar 2027\t$45\tPut\t$1.10\t$0.70\t-36.4 %\tView',
+    'Nov 4, 2026\tNov 21, 2025\tCMDB\t–\t–\tShares\t$15.00\t$18.50\t23.3 %\t–'
+  ].join('\n');
+  const r = S.parseSignalSheet(text);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.open.length, 2);
+  assert.equal(r.open[0].signalPrice, 31);
+  assert.equal(r.open[0].pct, 3.3);
+  assert.equal(r.open[0].isNew, true);
+  assert.equal(r.closed.length, 2);
+  assert.equal(r.closed[0].key, 'XLB|2027-03-19|45|P');
+  assert.equal(r.closed[1].type, 'stock');
+});
