@@ -362,7 +362,7 @@
   }
 
   const ROW_RANK = { discrepancy: 0, open_both: 1, sheet_only_open: 2, closed_both: 3, app_only_closed: 4, sheet_only_closed: 5 };
-  const DISCREPANCIES = new Set(['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet']);
+  const DISCREPANCIES = new Set(['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet', 'app_wrong_expiry']);
   const SLACK_DAYS = 7;
   const NEAR_DAYS = 45;
 
@@ -521,6 +521,19 @@
     }
     for (const lots of orphanGroups.values()) {
       const app = summarizeLots(lots, today);
+      const t0 = lots[0].trade;
+      if (isOptionTrade(t0)) {
+        const twin = sheetSigs.filter((c) => !isStockLike(c.sig) && cleanTicker(c.sig.ticker).replace(/[.\-/\s]/g, '') === cleanTicker(t0.ticker).replace(/[.\-/\s]/g, '')
+          && Number(c.sig.strike) === Number(t0.strike) && c.sig.option_type === String(t0.option_type).toUpperCase() && c.sig.expiration !== normalizeDate(t0.expiration));
+        const hitTwin = twin.length ? pickSignal(lots[0], twin, today) : null;
+        if (hitTwin) {
+          rows.push({
+            status: 'app_wrong_expiry', key: lots[0].key, label: longLabel(t0), signal: hitTwin.sig, idx: lots.map((l) => l.idx),
+            sheet: sheetInfo(hitTwin), app, entry: null, exit: null, updates: [], sheetExpiration: hitTwin.sig.expiration
+          });
+          continue;
+        }
+      }
       const cands = otherSigs.filter((c) => c.sig.key === lots[0].key);
       const hit = cands.find((c) => pickSignal(lots[0], cands.filter((d) => d.cat === c.cat).map((d) => d.sig), today));
       if (hit) {

@@ -6049,6 +6049,7 @@
                             : `${L}: still open on Heresy Financial, but closed in the Web App${on(a.lastExitDate)}${at(a.avgExit)} (${entered})`;
                     case 'app_mixed': return `${L}: ${escHtml(r.note)} (${entered})`;
                     case 'app_only_open': return `${L} is in the Web App under ${escHtml(category)} but not on Heresy Financial\u2019s ${escHtml(category)} table \u2014 you hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'app_wrong_expiry': return `${L} is in the Web App but not on Heresy Financial \u2014 Heresy Financial has the same strike and type expiring <b>${gtDate(r.sheetExpiration)}</b>, so the expiration may be wrong (${entered})`;
                     case 'app_other_sheet': return `${L} is in the Web App under ${escHtml(category)} but is on Heresy Financial\u2019s <b>${escHtml(r.sheetCategory)}</b> table (${entered})`;
                     case 'other_category': return `${L} is on Heresy Financial\u2019s ${escHtml(category)} table, but in the Web App it is under <b>${escHtml(r.otherCategory)}</b> (${entered})`;
                     default: return L;
@@ -6100,8 +6101,8 @@
                     `<div>${c.targetUpdates} target update${c.targetUpdates === 1 ? '' : 's'}</div></div>`;
 
                 const by = st => rep.rows.filter(r => r.status === st);
-                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet'].includes(r.status));
-                const discHtml = gtCap('disc', disc, r => `<div class="gt-item"><div class="gt-item-text">${gtDiscText(r, GT.category)}</div><div class="gt-item-actions">${gtOpenButtons(r)}${r.status === 'other_category' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-idx="${r.idx.join(',')}">Move to ${escHtml(GT.category)}</button>` : r.status === 'app_other_sheet' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-cat="${escHtml(r.sheetCategory)}" data-idx="${r.idx.join(',')}">Move to ${escHtml(r.sheetCategory)}</button>` : ''}</div></div>`);
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet', 'app_wrong_expiry'].includes(r.status));
+                const discHtml = gtCap('disc', disc, r => `<div class="gt-item"><div class="gt-item-text">${gtDiscText(r, GT.category)}</div><div class="gt-item-actions">${gtOpenButtons(r)}${r.status === 'other_category' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-idx="${r.idx.join(',')}">Move to ${escHtml(GT.category)}</button>` : r.status === 'app_wrong_expiry' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="fix-exp" data-exp="${escHtml(r.sheetExpiration)}" data-idx="${r.idx.join(',')}">Set expiration to ${escHtml(gtDate(r.sheetExpiration))}</button>` : r.status === 'app_other_sheet' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-cat="${escHtml(r.sheetCategory)}" data-idx="${r.idx.join(',')}">Move to ${escHtml(r.sheetCategory)}</button>` : ''}</div></div>`);
 
                 const entryRows = rep.rows.filter(r => (r.status === 'open_both' || r.status === 'closed_both') && r.entry);
                 const openE = entryRows.filter(r => r.status === 'open_both');
@@ -6148,7 +6149,7 @@
                 const c = rep.counts, strip = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
                 const L = [`Ground truth \u2014 ${rep.category}${rep.sheetUpdated ? ` (${rep.sheetUpdated})` : ''}`,
                     `Heresy Financial: ${c.sheetOpen} open, ${c.sheetClosed} closed | Web App: ${c.appOpen} open, ${c.appClosed} closed | matched open ${c.matchedOpen}, matched closed ${c.matchedClosed} | ${c.discrepancies} discrepancies | ${c.targetUpdates} target updates`, '', 'DISCREPANCIES'];
-                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet'].includes(r.status));
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet', 'app_wrong_expiry'].includes(r.status));
                 disc.forEach(r => L.push(`- ${strip(gtDiscText(r, rep.category))}`));
                 if (!disc.length) L.push('- none');
                 L.push('', 'ENTRIES (Web App vs. Heresy Financial)');
@@ -6217,7 +6218,20 @@
                         gtRenderReport();
                     } else if (act === 'more') { GT.showAll[b.dataset.sec] = true; gtRenderReport(); }
                     else if (act === 'open-trade') showEditTradeModal(+b.dataset.idx);
-                    else if (act === 'move') {
+                    else if (act === 'fix-exp') {
+                        const iso = b.dataset.exp;
+                        b.dataset.idx.split(',').map(Number).forEach(i => {
+                            const t = tradesData[i];
+                            if (!t) return;
+                            const [y, m, d] = iso.split('-');
+                            t.expiration = /^\d{4}-/.test(String(t.expiration || '')) ? iso : `${m}/${d}/${y}`;
+                        });
+                        saveState();
+                        refreshAllViews();
+                        refreshAlerts();
+                        gtRenderReport();
+                        showToast('Expiration updated.', 'success');
+                    } else if (act === 'move') {
                         const idxs = b.dataset.idx.split(',').map(Number);
                         const dest = b.dataset.cat || GT.category;
                         idxs.forEach(i => { if (tradesData[i]) tradesData[i].category = dest; });

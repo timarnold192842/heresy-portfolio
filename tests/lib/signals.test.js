@@ -480,3 +480,13 @@ Aug 20, 2026 | Aug 3, 2026 | [MSTR](https://finance.yahoo.com/quote/MSTR/) | 18 
   assert.equal(r.closed.length, 2);
   assert.equal(r.closed[1].ticker, 'MSTR');
 });
+
+test('ground truth: same strike and type with a different expiration is flagged as a possible wrong expiration', () => {
+  const sg = sig({ ticker: 'BAC', key: 'BAC|2028-01-21|45|C', option_type: 'C', expiration: '2028-01-21', strike: 45, opened: '2026-08-07', entry: 21, closed: '2026-09-15', exit: 17.9 });
+  const t = gopt({ ticker: 'BAC', expiration: '09/25/2026', strike: 45, option_type: 'C', entry_date: '2026-08-21', exit_date: '2026-08-27', exit_price: 16.5 });
+  const r = gt({ closed: [sg] }, [t]);
+  const row = r.rows.find((x) => x.status === 'app_wrong_expiry');
+  assert.ok(row);
+  assert.equal(row.sheetExpiration, '2028-01-21');
+  assert.equal(r.counts.discrepancies, 1);
+});
