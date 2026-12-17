@@ -6164,6 +6164,7 @@
                 listOf('OPEN ON THE SHEET, NOT TAKEN', rowsOf('sheet_only_open'), r => `${r.label} (opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)})`);
                 listOf('IN THE APP, NOT ON THE SHEET (CLOSED)', rowsOf('app_only_closed'), r => `${r.label} ×${gtQty(r.app.qty)}, entered ${gtDate(r.app.firstEntryDate)} at ${gtMoney(r.app.avgEntry)}, ${r.app.expiredUnrecorded ? `expired ${gtDate(r.app.lastExitDate)}` : `exited ${gtDate(r.app.lastExitDate)} at ${gtMoney(r.app.avgExit)}`}`);
                 listOf('CLOSED ON THE SHEET, NEVER TAKEN', rowsOf('sheet_only_closed'), r => `${r.label} (${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)})`);
+                if (GT.warnings && GT.warnings.length) listOf('PASTE WARNINGS', GT.warnings, w => w);
                 return L.join('\n');
             }
 
