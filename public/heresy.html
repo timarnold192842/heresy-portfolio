@@ -6072,7 +6072,7 @@
                 if (r.status === 'closed_both') {
                     const x = r.exit;
                     html += x
-                        ? `<div class="gt-e-exit"><span>Exit \u2014 signal sheet ${gtMoney(s.exit)} (${gtPct(x.sheetPct, true)}${s.closed ? `, ${gtDate(s.closed)}` : ''})</span><span>you ${gtMoney(a.avgExit)} (${gtPct(x.appPct, true)}${a.lastExitDate ? `, ${gtDate(a.lastExitDate)}` : ''})</span>${x.diffPct != null ? `<span>${gtPct(x.diffPct, true)} vs sheet${x.daysDiff ? `, ${x.daysDiff > 0 ? `${x.daysDiff} d later` : `${-x.daysDiff} d earlier`}` : ''}</span>` : ''}</div>`
+                        ? `<div class="gt-e-exit"><span>Exit \u2014 signal sheet ${gtMoney(s.exit)} (${gtPct(x.sheetPct, true)}${s.closed ? `, ${gtDate(s.closed)}` : ''})</span><span>your portfolio ${gtMoney(a.avgExit)} (${gtPct(x.appPct, true)}${a.lastExitDate ? `, ${gtDate(a.lastExitDate)}` : ''})</span>${x.diffPct != null ? `<span>${gtPct(x.diffPct, true)} vs sheet${x.daysDiff ? `, ${x.daysDiff > 0 ? `${x.daysDiff} d later` : `${-x.daysDiff} d earlier`}` : ''}</span>` : ''}</div>`
                         : '<div class="gt-e-exit"><span>No exit price recorded to compare.</span></div>';
                 }
                 return html + '</div>';
