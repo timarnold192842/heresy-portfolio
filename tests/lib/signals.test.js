@@ -225,3 +225,166 @@ test('evaluateAlerts emits every alert kind, action first', () => {
   const rank = { action: 0, warn: 1, info: 2 };
   for (let i = 1; i < alerts.length; i++) assert.ok(rank[alerts[i - 1].level] <= rank[alerts[i].level]);
 });
+
+// ---------- ground truth ----------
+const GT_SAMPLE = '/Users/tarnold/Library/Application Support/Code/agentSessionData/74658303-35d6-48c4-ae73-3b0d5ca94968/attachments/4936d203-bfba-439b-a3ac-aa37ab9c79a3/Pasted text #1.txt';
+const CATS = ['Asymmetric', 'Resource', 'Tactical Cashflow', 'Special Situations'];
+const sig = (o) => Object.assign({ type: 'option', option_type: 'P', ticker: 'QQQ', expiration: '2026-12-31', strike: 560, key: 'QQQ|2026-12-31|560|P' }, o);
+const gopt = (o) => Object.assign({ type: 'option', ticker: 'QQQ', expiration: '12/31/2026', strike: 560, option_type: 'P', quantity: 1, entry_price: 10, exit_date: null, exit_price: null, category: 'Asymmetric' }, o);
+const stockSig = (o) => Object.assign({ type: 'stock', ticker: 'ABC', key: 'ABC' }, o);
+const stock = (o) => Object.assign({ type: 'stock', ticker: 'ABC', quantity: 10, entry_price: 5, exit_date: null, exit_price: null, category: 'Asymmetric' }, o);
+const gt = (sheet, trades, extra) => S.buildGroundTruthReport({ open: [], closed: [], ...sheet }, trades, { category: 'Asymmetric', today: TODAY, ...extra });
+const statuses = (r) => r.rows.map((x) => x.status);
+
+test('detectCategory picks the earliest whole-word match in the first 600 chars', () => {
+  const head = 'Previous LessonComplete and Continue Asymmetric Alpha Alerts6% COMPLETEInfo  New Members Start Here (69:08)Portfolio  Table of Open and Closed TradesWeekly Portfolio Report  December 9 (13:26)  November 25 (28:16)';
+  assert.equal(S.detectCategory(head, CATS), 'Asymmetric');
+  assert.equal(S.detectCategory('x resource then asymmetric', CATS), 'Resource');
+  assert.equal(S.detectCategory('Nothing relevant here. ' + ' '.repeat(600) + 'Asymmetric', CATS), null);
+  assert.equal(S.detectCategory('Unresourceful', CATS), null);
+});
+
+test('ground truth: closed-then-reopened contract pairs lots to the right signals', () => {
+  const closed = sig({ opened: '2026-11-05', closed: '2026-11-23', entry: 12, exit: 4.75, pct: -60 });
+  const reopened = sig({ opened: '2026-11-25', entry: 9, target: 20 });
+  const r = gt({ open: [reopened], closed: [closed] }, [
+    gopt({ entry_date: '2026-11-20', entry_price: 13.25 }),
+    gopt({ entry_date: '2026-11-26', entry_price: 9.5 })
+  ]);
+  assert.deepEqual(statuses(r).sort(), ['open_both', 'sheet_closed_app_open']);
+  const exitRow = r.rows.find((x) => x.status === 'sheet_closed_app_open');
+  assert.deepEqual(exitRow.idx, [0]);
+  assert.equal(r.rows.find((x) => x.status === 'open_both').idx[0], 1);
+  assert.equal(r.counts.discrepancies, 1);
+  assert.equal(exitRow.label, "QQQ $560 Put · Dec 31 '26");
+});
+
+test('ground truth: same-day close and reopen prefers the nearest opened date', () => {
+  const closed = sig({ ticker: 'AMZN', key: 'AMZN|2026-12-31|370|C', option_type: 'C', opened: '2026-10-01', closed: '2026-11-25', entry: 5, exit: 8 });
+  const reopened = Object.assign({}, closed, { opened: '2026-11-25', closed: null, exit: null });
+  const t = (o) => gopt(Object.assign({ ticker: 'AMZN', strike: 370, option_type: 'C' }, o));
+  const r = gt({ open: [reopened], closed: [closed] }, [
+    t({ entry_date: '2026-10-02', exit_date: '2026-11-25', exit_price: 8 }),
+    t({ entry_date: '2026-11-25' })
+  ]);
+  assert.deepEqual(statuses(r).sort(), ['closed_both', 'open_both']);
+});
+
+test('ground truth: every status', () => {
+  const open = (o) => sig(Object.assign({ opened: '2026-11-01', entry: 10 }, o));
+  const k = (n, extra) => ({ ticker: 'T' + n, key: `T${n}|2027-06-18|${n}|C`, option_type: 'C', expiration: '2027-06-18', strike: n, ...extra });
+  const tr = (n, o) => gopt(Object.assign({ ticker: 'T' + n, expiration: '06/18/2027', strike: n, option_type: 'C', entry_date: '2026-11-02' }, o));
+  const parsed = {
+    open: [open(k(1)), open(k(2)), open(k(3)), open(k(4)), open(k(5)), open(k(6))],
+    closed: [
+      open(k(7, { closed: '2026-11-20', exit: 12 })),
+      open(k(8, { closed: '2026-11-20', exit: 12 })),
+      open(k(9, { opened: '2024-01-05', closed: '2024-02-01' }))
+    ]
+  };
+  const trades = [
+    tr(1), // open_both
+    tr(2, { exit_date: '2026-11-10', exit_price: 15 }), // sheet_open_app_closed
+    tr(3), tr(3, { exit_date: '2026-11-10', exit_price: 15 }), // app_mixed
+    tr(7), // sheet_closed_app_open
+    tr(8, { exit_date: '2026-11-21', exit_price: 11 }), // closed_both
+    tr(20), // app_only_open
+    tr(21, { exit_date: '2026-11-21', exit_price: 1 }), // app_only_closed
+    tr(5, { category: 'Resource' }) // other_category
+  ];
+  const r = gt(parsed, trades);
+  const by = (st) => r.rows.filter((x) => x.status === st).map((x) => x.key);
+  assert.deepEqual(by('open_both'), ['T1|2027-06-18|1|C']);
+  assert.deepEqual(by('sheet_open_app_closed'), ['T2|2027-06-18|2|C']);
+  assert.deepEqual(by('app_mixed'), ['T3|2027-06-18|3|C']);
+  assert.match(r.rows.find((x) => x.status === 'app_mixed').note, /1 open and 1 closed/);
+  assert.deepEqual(by('sheet_closed_app_open'), ['T7|2027-06-18|7|C']);
+  assert.deepEqual(by('closed_both'), ['T8|2027-06-18|8|C']);
+  assert.equal(by('app_only_open').length, 1);
+  assert.equal(by('app_only_closed').length, 1);
+  assert.deepEqual(by('sheet_only_open').sort(), ['T4|2027-06-18|4|C', 'T6|2027-06-18|6|C']);
+  assert.equal(by('sheet_only_closed').length, 1);
+  const oc = r.rows.find((x) => x.status === 'other_category');
+  assert.equal(oc.otherCategory, 'Resource');
+  assert.deepEqual(oc.idx, [8]);
+  assert.equal(r.counts.discrepancies, 5);
+  assert.deepEqual(
+    { sheetOpen: r.counts.sheetOpen, sheetClosed: r.counts.sheetClosed, appOpen: r.counts.appOpen, appClosed: r.counts.appClosed, matchedOpen: r.counts.matchedOpen, matchedClosed: r.counts.matchedClosed, onlyOnSheetOpen: r.counts.onlyOnSheetOpen, onlyOnSheetClosed: r.counts.onlyOnSheetClosed, onlyInApp: r.counts.onlyInApp },
+    { sheetOpen: 6, sheetClosed: 3, appOpen: 4, appClosed: 4, matchedOpen: 1, matchedClosed: 1, onlyOnSheetOpen: 2, onlyOnSheetClosed: 1, onlyInApp: 2 }
+  );
+  // discrepancies sort first, then open_both, sheet_only_open, closed_both, app_only_closed, sheet_only_closed
+  const order = r.rows.map((x) => x.status);
+  const rank = (s) => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category'].includes(s) ? 0 : ['open_both', 'sheet_only_open', 'closed_both', 'app_only_closed', 'sheet_only_closed'].indexOf(s) + 1;
+  for (let i = 1; i < order.length; i++) assert.ok(rank(order[i - 1]) <= rank(order[i]));
+});
+
+test('ground truth: entry verdicts honour the tolerance', () => {
+  const s = (entry) => sig({ opened: '2026-11-01', entry });
+  const mk = (price, extra) => gt({ open: [s(10)] }, [gopt({ entry_date: '2026-11-04', entry_price: price })], extra).rows[0].entry;
+  assert.equal(mk(10.4).verdict, 'same');
+  assert.equal(mk(11).verdict, 'worse');
+  assert.equal(mk(9).verdict, 'better');
+  assert.equal(mk(11, { entryTolerancePct: 10 }).verdict, 'same');
+  assert.equal(mk(11).daysLate, 3);
+  assert.ok(Math.abs(mk(11).diffPct - 10) < 1e-9);
+});
+
+test('ground truth: updates only for open/open; applying them clears the report', () => {
+  const open = sig({ opened: '2026-11-01', entry: 10, target: 30, targetShare: 5 });
+  const closedSig = sig({ ticker: 'ZZZ', key: 'ZZZ|2026-12-31|1|P', strike: 1, opened: '2026-11-01', closed: '2026-11-20', entry: 1, exit: 2, target: 9 });
+  const trades = [
+    gopt({ entry_date: '2026-11-02', loss_exit: 3 }),
+    gopt({ ticker: 'ZZZ', strike: 1, entry_date: '2026-11-02' })
+  ];
+  const r = gt({ open: [open], closed: [closedSig] }, trades);
+  const withUpdates = r.rows.filter((x) => x.updates.length);
+  assert.equal(withUpdates.length, 1);
+  assert.equal(r.counts.targetUpdates, 1);
+  assert.deepEqual(Object.keys(withUpdates[0].updates[0].fields).sort(), ['profit_exit', 'signal_date', 'signal_entry', 'target_share_price']);
+  assert.equal(S.applyGroundTruthUpdates(trades, r.rows.flatMap((x) => x.updates)), 1);
+  assert.equal(trades[0].profit_exit, 30);
+  assert.equal(trades[0].loss_exit, 3);
+  assert.equal(trades[1].profit_exit, undefined);
+  assert.equal(gt({ open: [open], closed: [closedSig] }, trades).counts.targetUpdates, 0);
+});
+
+test('ground truth: expired option without exit counts as closed', () => {
+  const sg = sig({ expiration: '2024-12-20', key: 'QQQ|2024-12-20|560|P', opened: '2024-09-01', entry: 5 });
+  const r = gt({ open: [sg] }, [gopt({ expiration: '12/20/2024', entry_date: '2024-09-02' })]);
+  assert.equal(r.rows[0].status, 'sheet_open_app_closed');
+  assert.equal(r.rows[0].app.expiredUnrecorded, true);
+  assert.match(r.rows[0].note, /Expired/);
+  assert.equal(r.counts.appClosed, 1);
+  const closedSheet = gt({ closed: [Object.assign({}, sg, { closed: '2024-12-20', exit: 0 })] }, [gopt({ expiration: '12/20/2024', entry_date: '2024-09-02' })]);
+  assert.equal(closedSheet.rows[0].status, 'closed_both');
+});
+
+test('ground truth: stocks, cashflow exclusion and labels', () => {
+  const r = gt({ open: [stockSig({ opened: '2026-03-31', entry: 7 })] }, [
+    stock({ entry_date: '2026-04-02', entry_price: 7 }),
+    stock({ kind: 'cashflow', entry_date: '2026-04-02' })
+  ]);
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].label, 'ABC shares');
+  assert.equal(r.rows[0].status, 'open_both');
+  assert.equal(r.rows[0].entry.verdict, 'same');
+});
+
+test('ground truth: real sample sheet against a synthetic portfolio', { skip: !fs.existsSync(GT_SAMPLE) }, () => {
+  const text = fs.readFileSync(GT_SAMPLE, 'utf8');
+  assert.equal(S.detectCategory(text, CATS), 'Asymmetric');
+  const parsed = S.parseSignalSheet(text);
+  const mu = parsed.open.find((x) => x.ticker === 'MU');
+  const trades = [
+    gopt({ ticker: 'MU', expiration: mu.expiration, strike: mu.strike, option_type: 'C', entry_date: mu.opened, entry_price: mu.entry * 1.02 }),
+    stock({ ticker: 'NOPE', entry_date: '2026-01-02' })
+  ];
+  const r = gt(parsed, trades);
+  assert.equal(r.counts.sheetOpen, parsed.open.length);
+  assert.equal(r.counts.sheetClosed, parsed.closed.length);
+  assert.equal(r.counts.matchedOpen, 1);
+  assert.equal(r.counts.onlyInApp, 1);
+  assert.equal(r.counts.onlyOnSheetOpen, parsed.open.length - 1);
+  assert.equal(r.rows.length, parsed.open.length + parsed.closed.length + 1);
+  assert.equal(r.rows.find((x) => x.status === 'open_both').entry.verdict, 'same');
+});

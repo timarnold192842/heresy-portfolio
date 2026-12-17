@@ -236,6 +236,219 @@
     return changed;
   }
 
+  // ---------- ground truth (per-category sheet vs. app trades) ----------
+  // Category whose name (whole word, case-insensitive) appears earliest in the first 600 characters of the paste.
+  function detectCategory(text, categories) {
+    const head = String(text || '').slice(0, 600);
+    let best = null;
+    let bestAt = Infinity;
+    for (const c of categories || []) {
+      const m = new RegExp(`(?<![A-Za-z0-9])${esc(String(c).trim())}(?![A-Za-z0-9])`, 'i').exec(head);
+      if (m && m.index < bestAt) {
+        best = c;
+        bestAt = m.index;
+      }
+    }
+    return best;
+  }
+
+  const shortDate = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${MONTHS[m - 1]} ${d} '${pad2(y % 100)}`;
+  };
+  // "MU $820 Call · Dec 17 '27" for options, "FMCC shares" for stocks (trade or signal).
+  function longLabel(x) {
+    const ticker = cleanTicker(x.ticker);
+    if (isStockLike(x)) return `${ticker} shares`;
+    const exp = normalizeDate(x.expiration);
+    return `${ticker} $${Number(x.strike)} ${String(x.option_type).toUpperCase() === 'P' ? 'Put' : 'Call'}${exp ? ` · ${shortDate(exp)}` : ''}`;
+  }
+
+  const ROW_RANK = { discrepancy: 0, open_both: 1, sheet_only_open: 2, closed_both: 3, app_only_closed: 4, sheet_only_closed: 5 };
+  const DISCREPANCIES = new Set(['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category']);
+  const SLACK_DAYS = 7;
+  const NEAR_DAYS = 45;
+
+  // Pair one lot to a sheet signal of the same contract: window containment first, else nearest opened date.
+  function pickSignal(lot, sigs, today) {
+    const e = lot.trade.entry_date;
+    if (!e || !sigs.length) return null;
+    const dist = (s) => Math.abs(daysBetween(s.opened || e, e));
+    const stateScore = (s) => ((s.state === 'open') === lot.open ? 0 : 1);
+    const best = (list) => list.slice().sort((a, b) => dist(a) - dist(b) || stateScore(a) - stateScore(b))[0] || null;
+    const end = (s) => s.closed || today;
+    const strict = sigs.filter((s) => s.opened && s.opened <= e && e <= end(s));
+    if (strict.length) return best(strict);
+    const slack = sigs.filter((s) => s.opened && daysBetween(s.opened, e) >= -SLACK_DAYS && e <= end(s));
+    if (slack.length) return best(slack);
+    return best(sigs.filter((s) => s.opened && dist(s) <= NEAR_DAYS));
+  }
+
+  function summarizeLots(lots, today) {
+    const qtyOf = (l) => Number(l.trade.quantity) || 0;
+    const wavg = (ls, f) => {
+      const vals = ls.filter((l) => f(l) != null && !Number.isNaN(Number(f(l))));
+      const q = vals.reduce((a, l) => a + qtyOf(l), 0);
+      if (!vals.length) return null;
+      return q > 0 ? vals.reduce((a, l) => a + Number(f(l)) * qtyOf(l), 0) / q : vals.reduce((a, l) => a + Number(f(l)), 0) / vals.length;
+    };
+    const openLots = lots.filter((l) => l.open);
+    const closedLots = lots.filter((l) => !l.open);
+    const exitDates = closedLots.map((l) => l.trade.exit_date || (l.expiredUnrecorded ? normalizeDate(l.trade.expiration) : null)).filter(Boolean).sort();
+    const firstOf = (f) => (lots.map((l) => l.trade[f]).find((v) => v != null && v !== '') ?? null);
+    const accounts = [...new Set(lots.map((l) => l.trade.account).filter(Boolean))];
+    return {
+      state: openLots.length && closedLots.length ? 'mixed' : openLots.length ? 'open' : 'closed',
+      qty: lots.reduce((a, l) => a + qtyOf(l), 0),
+      avgEntry: wavg(lots, (l) => l.trade.entry_price),
+      firstEntryDate: lots.map((l) => l.trade.entry_date).filter(Boolean).sort()[0] || null,
+      lastExitDate: exitDates[exitDates.length - 1] || null,
+      avgExit: wavg(closedLots.filter((l) => !l.expiredUnrecorded), (l) => (l.trade.exit_price == null || l.trade.exit_price === '' ? null : l.trade.exit_price)),
+      profit_exit: firstOf('profit_exit'),
+      target_share_price: firstOf('target_share_price'),
+      account: accounts.join(', '),
+      accounts,
+      expiredUnrecorded: lots.some((l) => l.expiredUnrecorded),
+      openQty: openLots.reduce((a, l) => a + qtyOf(l), 0)
+    };
+  }
+
+  // Reconcile one category's sheet (parsed) against the user's trades in that category.
+  function buildGroundTruthReport(parsed, trades, opts) {
+    const o = Object.assign({ entryTolerancePct: 5 }, opts || {});
+    const { category, today } = o;
+    const sheetSigs = [];
+    for (const s of (parsed && parsed.open) || []) sheetSigs.push({ sig: s, state: 'open', key: s.key || identityKey(s), opened: s.opened, closed: null });
+    for (const s of (parsed && parsed.closed) || []) sheetSigs.push({ sig: s, state: 'closed', key: s.key || identityKey(s), opened: s.opened, closed: s.closed || null });
+    const sigsByKey = new Map();
+    for (const s of sheetSigs) {
+      if (!sigsByKey.has(s.key)) sigsByKey.set(s.key, []);
+      sigsByKey.get(s.key).push(s);
+    }
+    const lotsIn = [];
+    const lotsOther = new Map();
+    (trades || []).forEach((t, idx) => {
+      if (!t || isCashflow(t)) return;
+      const expiredUnrecorded = !t.exit_date && isExpiredTrade(t, today);
+      const lot = { idx, trade: t, key: identityKey(t), open: !t.exit_date && !expiredUnrecorded, expiredUnrecorded };
+      if (t.category === category) lotsIn.push(lot);
+      else {
+        if (!lotsOther.has(lot.key)) lotsOther.set(lot.key, []);
+        lotsOther.get(lot.key).push(lot);
+      }
+    });
+
+    const lotsBySig = new Map();
+    const orphans = [];
+    for (const lot of lotsIn) {
+      const sig = pickSignal(lot, sigsByKey.get(lot.key) || [], today);
+      if (sig) {
+        if (!lotsBySig.has(sig)) lotsBySig.set(sig, []);
+        lotsBySig.get(sig).push(lot);
+      } else orphans.push(lot);
+    }
+
+    const rows = [];
+    const sheetInfo = (s) => ({
+      state: s.state, opened: s.opened, closed: s.closed, entry: s.sig.entry, exit: s.sig.exit, target: s.sig.target,
+      targetShare: s.sig.targetShare, pct: s.sig.pct, price: s.sig.signalPrice, isNew: !!s.sig.isNew
+    });
+    const sheetClosedWhen = (s) => (s.closed ? ` on ${shortDate(s.closed)}` : '');
+
+    for (const s of sheetSigs) {
+      const lots = lotsBySig.get(s);
+      const base = { key: s.key, label: longLabel(s.sig), signal: s.sig, sheet: sheetInfo(s) };
+      if (!lots) {
+        const other = (lotsOther.get(s.key) || []).filter((l) => pickSignal(l, sigsByKey.get(s.key), today) === s);
+        if (other.length) {
+          rows.push(Object.assign(base, {
+            status: 'other_category', idx: other.map((l) => l.idx), app: summarizeLots(other, today), entry: null, exit: null, updates: [],
+            otherCategory: other[0].trade.category || 'Uncategorized'
+          }));
+        } else rows.push(Object.assign(base, { status: s.state === 'open' ? 'sheet_only_open' : 'sheet_only_closed', idx: [], app: null, entry: null, exit: null, updates: [] }));
+        continue;
+      }
+      const app = summarizeLots(lots, today);
+      const row = Object.assign(base, { idx: lots.map((l) => l.idx).sort((a, b) => a - b), app, entry: null, exit: null, updates: [] });
+      if (app.state === 'mixed') {
+        row.status = 'app_mixed';
+        row.note = `Sheet ${s.state === 'open' ? 'still open' : `closed${sheetClosedWhen(s)}`}; you have ${app.openQty} open and ${app.qty - app.openQty} closed`;
+      } else if (s.state === 'open') {
+        row.status = app.state === 'open' ? 'open_both' : 'sheet_open_app_closed';
+        if (row.status === 'sheet_open_app_closed' && app.expiredUnrecorded) row.note = 'Expired with no exit recorded';
+      } else row.status = app.state === 'closed' ? 'closed_both' : 'sheet_closed_app_open';
+
+      if (s.sig.entry != null && app.avgEntry != null && s.sig.entry > 0) {
+        const diffPct = (app.avgEntry / s.sig.entry - 1) * 100;
+        row.entry = {
+          diffPct,
+          daysLate: app.firstEntryDate && s.opened ? daysBetween(s.opened, app.firstEntryDate) : null,
+          verdict: Math.abs(diffPct) <= o.entryTolerancePct + 1e-9 ? 'same' : diffPct > 0 ? 'worse' : 'better'
+        };
+      }
+      if (row.status === 'closed_both' && s.sig.exit != null && app.avgExit != null) {
+        row.exit = {
+          diffPct: s.sig.exit > 0 ? (app.avgExit / s.sig.exit - 1) * 100 : null,
+          daysDiff: app.lastExitDate && s.closed ? daysBetween(s.closed, app.lastExitDate) : null,
+          sheetPct: s.sig.pct,
+          appPct: app.avgEntry > 0 ? (app.avgExit / app.avgEntry - 1) * 100 : null
+        };
+      }
+      if (row.status === 'open_both') {
+        for (const l of lots) {
+          const fields = {};
+          if (s.sig.target != null && !same(l.trade.profit_exit, s.sig.target)) fields.profit_exit = s.sig.target;
+          if (s.sig.targetShare != null && !same(l.trade.target_share_price, s.sig.targetShare)) fields.target_share_price = s.sig.targetShare;
+          if (s.sig.entry != null && !same(l.trade.signal_entry, s.sig.entry)) fields.signal_entry = s.sig.entry;
+          if (s.opened && l.trade.signal_date !== s.opened) fields.signal_date = s.opened;
+          if (Object.keys(fields).length) row.updates.push({ idx: l.idx, fields });
+        }
+      }
+      rows.push(row);
+    }
+
+    const orphanGroups = new Map();
+    for (const l of orphans) {
+      const k = `${l.key}#${l.open ? 'o' : 'c'}`;
+      if (!orphanGroups.has(k)) orphanGroups.set(k, []);
+      orphanGroups.get(k).push(l);
+    }
+    for (const lots of orphanGroups.values()) {
+      const app = summarizeLots(lots, today);
+      rows.push({
+        status: app.state === 'open' ? 'app_only_open' : 'app_only_closed', key: lots[0].key, label: longLabel(lots[0].trade), signal: null, idx: lots.map((l) => l.idx),
+        sheet: null, app, entry: null, exit: null, updates: []
+      });
+    }
+
+    const when = (r) => (r.sheet ? r.sheet.closed || r.sheet.opened : null) || (r.app ? r.app.lastExitDate || r.app.firstEntryDate : null) || '';
+    const group = (r) => (DISCREPANCIES.has(r.status) ? ROW_RANK.discrepancy : ROW_RANK[r.status]);
+    rows.sort((a, b) => group(a) - group(b) || (when(a) < when(b) ? 1 : when(a) > when(b) ? -1 : 0));
+
+    const n = (st) => rows.filter((r) => r.status === st).length;
+    const appOpen = lotsIn.filter((l) => l.open).length;
+    return {
+      category,
+      sheetUpdated: (parsed && parsed.updatedText) || null,
+      counts: {
+        sheetOpen: ((parsed && parsed.open) || []).length,
+        sheetClosed: ((parsed && parsed.closed) || []).length,
+        appOpen,
+        appClosed: lotsIn.length - appOpen,
+        matchedOpen: n('open_both'),
+        matchedClosed: n('closed_both'),
+        discrepancies: rows.filter((r) => DISCREPANCIES.has(r.status)).length,
+        onlyOnSheetOpen: n('sheet_only_open'),
+        onlyOnSheetClosed: n('sheet_only_closed'),
+        onlyInApp: n('app_only_open') + n('app_only_closed'),
+        targetUpdates: rows.reduce((a, r) => a + r.updates.length, 0)
+      },
+      rows
+    };
+  }
+
+  const applyGroundTruthUpdates = (trades, updates) => applySignalUpdates(trades, updates);
+
   // ---------- alerts ----------
   const money = (n) => `$${Number(n).toFixed(2)}`;
   function prettyDate(iso) {
@@ -305,5 +518,5 @@
     return alerts.map((a, i) => [a, i]).sort((a, b) => rank[a[0].level] - rank[b[0].level] || a[1] - b[1]).map((p) => p[0]);
   }
 
-  return { parseSignalSheet, identityKey, normalizeDate, reconcile, applySignalUpdates, evaluateAlerts };
+  return { parseSignalSheet, identityKey, normalizeDate, reconcile, applySignalUpdates, evaluateAlerts, detectCategory, buildGroundTruthReport, applyGroundTruthUpdates, longLabel };
 });

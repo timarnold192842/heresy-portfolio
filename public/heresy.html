@@ -51,7 +51,7 @@
                         <button id="mobileMenuToggle" class="btn btn-secondary btn-icon-only" type="button" title="More actions" aria-label="More actions" aria-haspopup="menu">&#8943;</button>
                         <div id="mobileMenuPanel" class="mobile-menu-panel menu-panel" role="menu">
                             <button type="button" data-action="importCsv">Import / sync broker…</button>
-                            <button type="button" data-action="signals">Signal sheet…</button>
+                            <button type="button" data-action="signals">Ground truth…</button>
                             <button type="button" data-action="funding">Funding…</button>
                             <button type="button" data-action="alerts">Alerts…</button>
                             <button type="button" data-action="import">Restore from JSON backup…</button>
@@ -1469,6 +1469,60 @@
             .signal-item-head { flex: 1 1 100%; }
             .signal-change { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.9em; }
             .signal-badge { background: #2563eb; color: #fff; border-radius: 4px; padding: 0 5px; font-size: 0.7em; font-weight: 700; }
+            /* ===== Ground truth ===== */
+            .gt-field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+            .gt-field select { width: 100%; box-sizing: border-box; min-height: 44px; font: inherit; }
+            .gt-detected { min-height: 1.2em; margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: var(--primary); }
+            .gt-msg { color: var(--neg); font-size: 13px; }
+            .gt-msg:empty { display: none; }
+            .signal-actions { display: flex; gap: 8px; margin: 8px 0; }
+            .signal-actions .btn { min-height: 44px; }
+            .gt-h { margin: 16px 0 4px; }
+            .gt-stored { display: flex; gap: 8px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+            .gt-stored-text { flex: 1 1 auto; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+            .gt-stored .btn, .gt-head .btn, .gt-item-actions .btn, .gt-more { min-height: 44px; flex: none; }
+            .gt-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+            .gt-title { margin: 4px 0 0; }
+            .gt-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+            .gt-summary > div { padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2, var(--hover)); font-size: 13px; }
+            .gt-summary .gt-ok { color: var(--pos); background: var(--pos-bg); }
+            .gt-summary .gt-warn { color: var(--warn); background: var(--warn-bg); font-weight: 700; }
+            .gt-sec { border-top: 1px solid var(--border); }
+            .gt-sec > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 700; list-style: none; }
+            .gt-sec > summary::-webkit-details-marker { display: none; }
+            .gt-sec > summary::before { content: '\25B8'; margin-right: 6px; color: var(--muted); }
+            .gt-sec[open] > summary::before { content: '\25BE'; }
+            .gt-sec > summary > span:first-child { flex: 1 1 auto; min-width: 0; }
+            .gt-sec-body { padding: 0 0 12px; }
+            .gt-item { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+            .gt-item-text { flex: 1 1 240px; min-width: 0; font-size: 14px; }
+            .gt-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+            .gt-rollup { margin: 0 0 8px; font-size: 13px; }
+            .gt-ehead { display: none; }
+            .gt-erow { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; overflow-wrap: anywhere; }
+            .gt-e-name { flex: 1 1 100%; font-size: 14px; }
+            .gt-e-c { min-width: 0; }
+            .gt-e-c::before { content: attr(data-l) ': '; color: var(--muted); }
+            .gt-e-diff::before { content: none; }
+            .gt-e-exit { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--muted); }
+            .gt-chip-good { color: var(--pos); background: var(--pos-bg); border-color: color-mix(in srgb, var(--pos) 40%, transparent); }
+            .gt-upd-tools { display: flex; gap: 4px; margin-bottom: 4px; }
+            .gt-linkbtn { min-height: 44px; padding: 0 10px 0 0; background: none; border: 0; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; }
+            .gt-upd { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+            .gt-upd input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--primary); }
+            .gt-apply { width: 100%; min-height: 48px; margin-top: 12px; }
+            .gt-note { margin-top: 10px; }
+            .gt-ok-line { color: var(--pos); font-size: 14px; padding: 6px 0; }
+            .gt-more { margin-top: 8px; }
+            .gt-line { padding: 0 12px; }
+            .gt-link { min-height: 44px; padding: 0; background: none; border: 0; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+            @media (min-width: 760px) {
+                .gt-ehead, .gt-erow { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.7fr) 56px minmax(0, 1.8fr); gap: 2px 12px; align-items: baseline; }
+                .gt-ehead { padding: 4px 0; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--border-strong); }
+                .gt-e-name { flex: none; }
+                .gt-e-c::before { content: none; }
+                .gt-e-exit { grid-column: 1 / -1; }
+            }
             .alerts-btn { position: relative; }
             .alerts-badge { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; line-height: 18px; padding: 0 4px; border-radius: 9px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 700; text-align: center; box-sizing: border-box; }
             .alert-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; }
@@ -2044,6 +2098,7 @@
                 </div>
             </div>
             <div class="section-content panel-content">
+                <div id="mainGtLine" class="gt-line" hidden></div>
                 <div id="tableContainer"></div>
             </div>
         </div>
@@ -2060,7 +2115,7 @@
                 </div>
                 <div class="seg csv-tabs" role="tablist" aria-label="Import source">
                     <button type="button" class="seg-btn active" data-tab="broker" onclick="showImportTab('broker')">Broker</button>
-                    <button type="button" class="seg-btn" data-tab="signals" onclick="showImportTab('signals')">Signal sheet</button>
+                    <button type="button" class="seg-btn" data-tab="signals" onclick="showImportTab('signals')">Ground truth</button>
                 </div>
                 <div class="modal-body">
                     <div id="csvTabBroker">
@@ -2125,21 +2180,28 @@
                     </div>
                     </div><!-- end csvTabBroker -->
                     <div id="csvTabSignals" hidden>
-                        <p class="muted small">Your signal sheet is the source of truth for targets and entry signals. Select all on the signal page, copy, and paste here.</p>
-                        <div id="signalLastImport" class="muted small"></div>
-                        <textarea id="signalPaste" class="signal-paste" rows="6" placeholder="Paste the signal page text here…"></textarea>
-                        <div class="signal-actions">
-                            <button type="button" class="btn btn-primary btn-sm" onclick="parseSignalPaste()">Parse</button>
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('signalPaste').value=''; renderSignalReview(null)">Clear</button>
+                        <div id="gtPasteStep">
+                            <p class="muted small">Each category has its own signal sheet. On the service's &ldquo;Table of Open and Closed Trades&rdquo; page: select all, copy, paste here.</p>
+                            <label class="gt-field"><span class="muted small">Category</span>
+                                <select id="gtCategory" aria-label="Category"></select>
+                            </label>
+                            <textarea id="gtPaste" class="signal-paste" rows="6" placeholder="Paste the signal page text here…"></textarea>
+                            <div id="gtDetected" class="gt-detected" aria-live="polite"></div>
+                            <div id="gtMsg" class="gt-msg" aria-live="polite"></div>
+                            <div class="signal-actions">
+                                <button type="button" class="btn btn-primary" data-gt="check">Check</button>
+                                <button type="button" class="btn btn-secondary" data-gt="clear">Clear</button>
+                            </div>
+                            <div id="gtStored" class="gt-stored-list"></div>
                         </div>
-                        <div id="signalSummary" class="signal-summary"></div>
-                        <div id="signalReview" class="signal-review"></div>
+                        <div id="gtReportStep" hidden>
+                            <div id="gtReport"></div>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" onclick="closeCsvImportModal()">Cancel</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeCsvImportModal()">Close</button>
                     <button type="button" id="csvApplyBtn" class="btn btn-success" onclick="applyCsvImport()" disabled>Apply selected</button>
-                    <button type="button" id="signalApplyBtn" class="btn btn-success" onclick="applySignalReview()" hidden disabled>Apply signal updates</button>
                 </div>
             </div>
         </div>
@@ -2632,6 +2694,7 @@
                     const cf = $('#mainCashflowStatus');
                     const fb = $('#mainTableSection .filters-btn');
                     if (fb && cf) fb.classList.toggle('has-filters', cf.value !== 'all');
+                    if (typeof gtUpdateLink === 'function') gtUpdateLink();
                     uxUpdateTitles();
                     renderEmptyStates();
                 };
@@ -2996,7 +3059,7 @@
             // Trade data: the live array, kept in sync with appState.trades on save.
             let tradesData = [];
             // The whole loaded state; fields this app doesn't know about are kept and saved back.
-            let appState = { schema: 'heresy/1', trades: [], settings: {}, funding: [], snapshots: [], signals: null };
+            let appState = { schema: 'heresy/1', trades: [], settings: {}, funding: [], snapshots: [], signalSheets: {} };
 
             // <date-helpers>
             // Date-only strings ('YYYY-MM-DD' or 'MM/DD/YYYY') must never go through new Date(str):
@@ -4580,7 +4643,7 @@
                 if (!s.settings || typeof s.settings !== 'object' || Array.isArray(s.settings)) s.settings = {};
                 if (!Array.isArray(s.funding)) s.funding = [];
                 if (!Array.isArray(s.snapshots)) s.snapshots = [];
-                if (s.signals === undefined) s.signals = null;
+                if (!s.signalSheets || typeof s.signalSheets !== 'object' || Array.isArray(s.signalSheets)) s.signalSheets = {};
                 s.schema = STATE_SCHEMA;
                 return s;
             }
@@ -5756,9 +5819,7 @@
                 document.getElementById('csvReview').innerHTML = '<div class="empty-state">No files loaded yet.</div>';
                 document.getElementById('csvApplyBtn').disabled = true;
                 const inp = document.getElementById('importCsvFile'); if (inp) inp.value = '';
-                signalReview = null;
-                const sp = document.getElementById('signalPaste'); if (sp) sp.value = '';
-                renderSignalReview(null);
+                gtReset();
             }
 
             // ===== Shared helpers for the signal / alerts / funding panels =====
@@ -5793,9 +5854,52 @@
                 });
             }
 
-            // ===== Signal sheet import (#csvTabSignals inside #csvImportOverlay) =====
-            let signalReview = null;
-            const SIGNAL_FIELD_LABELS = { profit_exit: 'Target', target_share_price: 'Share target', signal_entry: 'Signal entry', signal_date: 'Signal date' };
+            // ===== Ground truth: per-category signal sheet vs. your trades (#csvTabSignals inside #csvImportOverlay) =====
+            const GT = { view: 'paste', category: null, report: null, unchecked: new Set(), open: {}, showAll: {}, warnings: [] };
+            const GT_FIELD_LABELS = { profit_exit: 'Target', target_share_price: 'Share target', signal_entry: 'Signal entry', signal_date: 'Signal date' };
+            const GT_ROW_CAP = 200;
+
+            // Legacy single sheet (appState.signals) moves to the category it best matches; returns the sheets map.
+            function ensureSignalSheets() {
+                if (!appState.signalSheets || typeof appState.signalSheets !== 'object' || Array.isArray(appState.signalSheets)) appState.signalSheets = {};
+                const legacy = appState.signals;
+                if ('signals' in appState) {
+                    delete appState.signals;
+                    if (legacy && Array.isArray(legacy.open)) {
+                        const cats = getCategoryOptions();
+                        let best = null, bestN = -1;
+                        cats.forEach(c => {
+                            const n = HeresySignals.buildGroundTruthReport(legacy, tradesData, { category: c, today: todayIso() }).counts.matchedOpen;
+                            if (n > bestN) { best = c; bestN = n; }
+                        });
+                        const cat = best || DEFAULT_CATEGORIES[0];
+                        if (!appState.signalSheets[cat]) appState.signalSheets[cat] = { open: legacy.open, closed: legacy.closed || [], importedAt: legacy.importedAt || new Date().toISOString(), sheetUpdated: legacy.updatedText || null };
+                    }
+                    saveState();
+                }
+                return appState.signalSheets;
+            }
+            function gtBuildReport(category) {
+                const sh = ensureSignalSheets()[category];
+                if (!sh) return null;
+                return HeresySignals.buildGroundTruthReport({ open: sh.open || [], closed: sh.closed || [], updatedText: sh.sheetUpdated }, tradesData, { category, today: todayIso() });
+            }
+            function gtAgo(iso) {
+                const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+                if (mins < 1) return 'just now';
+                if (mins < 60) return `${mins} min ago`;
+                if (mins < 1440) return `${Math.round(mins / 60)} h ago`;
+                const d = Math.round(mins / 1440);
+                return d === 1 ? 'yesterday' : `${d} days ago`;
+            }
+            function gtWhen(iso) {
+                return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            }
+            const gtQty = n => String(+Number(n).toFixed(4));
+            const gtPct = (n, signed) => n == null ? '\u2014' : `${signed && n > 0 ? '+' : ''}${n.toFixed(1)}%`;
+            const gtMoney = v => v == null ? '\u2014' : money2(v);
+            const gtDate = d => d ? prettyIso(d) : '\u2014';
+            function gtSheetUpdatedText(t) { return t ? String(t).replace(/^Updated\s+/, '') : null; }
 
             function showImportTab(tab) {
                 const signals = tab === 'signals';
@@ -5803,108 +5907,319 @@
                 document.getElementById('csvTabBroker').hidden = signals;
                 document.getElementById('csvTabSignals').hidden = !signals;
                 document.getElementById('csvApplyBtn').hidden = signals;
-                document.getElementById('signalApplyBtn').hidden = !signals;
-                document.getElementById('csvImportTitle').textContent = signals ? 'Signal sheet' : 'Import from your broker';
-                if (signals) renderSignalLastImport();
+                document.getElementById('csvImportTitle').textContent = signals ? 'Ground truth' : 'Import from your broker';
+                if (signals) gtShowPaste();
             }
 
-            function renderSignalLastImport() {
-                const el = document.getElementById('signalLastImport');
-                if (!el) return;
-                const sig = appState.signals;
-                if (!sig || !sig.importedAt) { el.textContent = 'Signal sheet never imported.'; return; }
-                const when = new Date(sig.importedAt);
-                const days = Math.floor((Date.now() - when.getTime()) / 86400000);
-                const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
-                el.textContent = `Signal sheet last imported ${when.toLocaleDateString()} (${ago}) \u00b7 ${(sig.open || []).length} open, ${(sig.closed || []).length} closed`;
+            function gtReset() {
+                GT.view = 'paste'; GT.category = null; GT.report = null; GT.unchecked = new Set(); GT.open = {}; GT.showAll = {}; GT.warnings = [];
+                const sp = document.getElementById('gtPaste'); if (sp) sp.value = '';
+                const dm = document.getElementById('gtDetected'); if (dm) dm.textContent = '';
+                const msg = document.getElementById('gtMsg'); if (msg) msg.textContent = '';
             }
 
-            function parseSignalPaste() {
-                const text = document.getElementById('signalPaste').value;
+            function gtFillCategorySelect(selected) {
+                const sel = document.getElementById('gtCategory');
+                const cats = getCategoryOptions();
+                sel.innerHTML = cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join('');
+                if (selected && cats.includes(selected)) sel.value = selected;
+            }
+
+            function gtShowPaste() {
+                GT.view = 'paste';
+                document.getElementById('gtPasteStep').hidden = false;
+                document.getElementById('gtReportStep').hidden = true;
+                gtFillCategorySelect(GT.category || (document.getElementById('gtCategory') || {}).value);
+                gtRenderStored();
+                gtUpdateLink();
+            }
+
+            function gtRenderStored() {
+                const el = document.getElementById('gtStored');
+                const sheets = ensureSignalSheets();
+                const cats = Array.from(new Set([...getCategoryOptions(), ...Object.keys(sheets)])).filter(c => sheets[c]);
+                if (!cats.length) { el.innerHTML = '<div class="muted small">No sheets checked yet. Each category has its own sheet \u2014 paste one per category.</div>'; return; }
+                el.innerHTML = '<h4 class="gt-h">Checked sheets</h4>' + cats.map(c => {
+                    const sh = sheets[c];
+                    const upd = gtSheetUpdatedText(sh.sheetUpdated);
+                    return `<div class="gt-stored"><div class="gt-stored-text"><b>${escHtml(c)}</b> \u2014 checked ${escHtml(gtWhen(sh.importedAt))}${upd ? ` \u00b7 sheet updated ${escHtml(upd)}` : ''}</div><button type="button" class="btn btn-secondary btn-sm" data-gt="view" data-cat="${escHtml(c)}">View report</button></div>`;
+                }).join('');
+            }
+
+            function gtOnPaste() {
+                const text = document.getElementById('gtPaste').value;
+                const cats = getCategoryOptions();
+                const det = HeresySignals.detectCategory(text, cats);
+                const dm = document.getElementById('gtDetected');
+                if (det) {
+                    document.getElementById('gtCategory').value = det;
+                    dm.textContent = `Detected: ${det}`;
+                } else dm.textContent = text.trim() ? 'Category not detected \u2014 choose it above.' : '';
+            }
+
+            function gtCheck() {
+                const msg = document.getElementById('gtMsg');
+                const text = document.getElementById('gtPaste').value;
+                const category = document.getElementById('gtCategory').value;
+                if (!category) { msg.textContent = 'Choose a category first.'; return; }
                 const parsed = HeresySignals.parseSignalSheet(text);
                 if (!parsed.open.length && !parsed.closed.length) {
-                    signalReview = null;
-                    renderSignalReview(null);
-                    document.getElementById('signalSummary').textContent = 'No signals were recognised. Select everything on the signal page, copy, and paste it here.';
+                    msg.textContent = 'No signals were recognised. On the service\u2019s \u201cTable of Open and Closed Trades\u201d page select everything, copy, and paste it here.';
                     return;
                 }
-                signalReview = { parsed, rec: HeresySignals.reconcile(parsed, tradesData, todayIso()) };
-                renderSignalReview(signalReview);
+                msg.textContent = '';
+                ensureSignalSheets()[category] = { open: parsed.open, closed: parsed.closed, importedAt: new Date().toISOString(), sheetUpdated: parsed.updatedText };
+                saveState();
+                refreshAlerts();
+                GT.warnings = parsed.warnings || [];
+                GT.unchecked = new Set(); GT.open = {}; GT.showAll = {};
+                gtShowReport(category);
+                document.getElementById('gtPaste').value = '';
+                document.getElementById('gtDetected').textContent = '';
             }
 
-            function renderSignalReview(review) {
-                const summary = document.getElementById('signalSummary');
-                const body = document.getElementById('signalReview');
-                const applyBtn = document.getElementById('signalApplyBtn');
-                if (!summary || !body) return;
-                if (!review) { summary.textContent = ''; body.innerHTML = ''; if (applyBtn) applyBtn.disabled = true; return; }
-                const { parsed, rec } = review;
-                summary.innerHTML = `<b>${parsed.open.length} open \u00b7 ${parsed.closed.length} closed signals</b>` +
-                    (parsed.updatedText ? ` <span class="muted">(${escHtml(parsed.updatedText)})</span>` : '') +
-                    (parsed.warnings.length ? ` <span class="muted">\u00b7 ${parsed.warnings.length} line(s) skipped</span>` : '');
-
-                const heldHtml = rec.held.map((h, gi) => {
-                    const s = h.signal;
-                    const fields = new Set();
-                    h.updates.forEach(u => Object.keys(u.fields).forEach(f => fields.add(f)));
-                    const slipCls = h.slippagePct != null && h.slippagePct > 10 ? 'negative' : '';
-                    const slip = h.slippagePct == null ? '' : ` \u00b7 slip <b class="${slipCls}">${h.slippagePct >= 0 ? '+' : ''}${h.slippagePct.toFixed(1)}%</b>`;
-                    const late = h.daysLate == null ? '' : ` \u00b7 ${h.daysLate} day${h.daysLate === 1 ? '' : 's'} late`;
-                    const changes = [...fields].map(f => {
-                        const first = h.updates.find(u => f in u.fields);
-                        const old = h.trades[h.idx.indexOf(first.idx)][f];
-                        const fmt = v => v == null || v === '' ? '\u2014' : (f === 'signal_date' ? prettyIso(v) : money2(v));
-                        const n = h.updates.filter(u => f in u.fields).length;
-                        return `<label class="signal-change"><input type="checkbox" class="signal-apply" data-g="${gi}" data-f="${f}" checked> ${SIGNAL_FIELD_LABELS[f] || f}: ${fmt(old)} \u2192 <b>${fmt(first.fields[f])}</b>${n > 1 ? ` <span class="muted">(${n} lots)</span>` : ''}</label>`;
-                    }).join('');
-                    return `<div class="signal-item"><div class="signal-item-head"><b>${escHtml(signalLabel(s))}</b> ${s.isNew ? '<span class="signal-badge">NEW</span>' : ''}<span class="muted small"> you paid ${money2(h.avgEntry)} vs signal ${s.entry != null ? money2(s.entry) : '\u2014'}${slip}${late}</span></div>${changes || '<div class="muted small">Already up to date.</div>'}</div>`;
-                }).join('');
-                const exitHtml = rec.exitSignals.map(e => `<div class="signal-item"><b>${escHtml(signalLabel(e.signal))}</b> <span class="muted small">closed ${prettyIso(e.signal.closed)}${e.signal.exit != null ? ' at ' + money2(e.signal.exit) : ''} \u00b7 you hold ${e.idx.length} lot${e.idx.length === 1 ? '' : 's'}</span></div>`).join('');
-                const notHeldHtml = rec.notHeld.map(s => `<div class="signal-item"><b>${escHtml(signalLabel(s))}</b> ${s.isNew ? '<span class="signal-badge">NEW</span>' : ''}<span class="muted small"> entry ${s.entry != null ? money2(s.entry) : '\u2014'} \u00b7 now ${s.signalPrice != null ? money2(s.signalPrice) : '\u2014'} \u00b7 target ${s.target != null ? money2(s.target) : '\u2014'}</span></div>`).join('');
-                const byCat = {};
-                rec.unmatchedOpen.forEach(u => { const c = u.trade.category || 'Uncategorized'; byCat[c] = (byCat[c] || 0) + 1; });
-                const catText = Object.entries(byCat).map(([c, n]) => `${escHtml(c)}: ${n}`).join(' \u00b7 ');
-                const group = (title, count, inner, empty) => `<section class="signal-group"><h4>${title} <span class="signal-count">${count}</span></h4>${inner || `<div class="muted small">${empty}</div>`}</section>`;
-                body.innerHTML =
-                    group('Updates to your trades', rec.held.length, heldHtml, 'None of your open trades match a signal.') +
-                    group('Sheet closed these \u2014 you still hold them', rec.exitSignals.length, exitHtml, 'Nothing to sell per the sheet.') +
-                    group('On the sheet, not held', rec.notHeld.length, notHeldHtml, 'You hold every open signal.') +
-                    `<details class="signal-group"><summary>Your open trades not on the sheet <span class="signal-count">${rec.unmatchedOpen.length}</span></summary><div class="muted small">${catText || 'None'}</div></details>`;
-                body.querySelectorAll('.signal-apply').forEach(cb => cb.addEventListener('change', updateSignalApplyState));
-                updateSignalApplyState();
+            function gtShowReport(category) {
+                GT.category = category;
+                GT.view = 'report';
+                document.getElementById('gtPasteStep').hidden = true;
+                document.getElementById('gtReportStep').hidden = false;
+                gtRenderReport();
+                const body = document.querySelector('#csvImportOverlay .modal-body');
+                if (body) body.scrollTop = 0;
             }
 
-            function updateSignalApplyState() {
-                const n = document.querySelectorAll('#signalReview .signal-apply:checked').length;
-                const btn = document.getElementById('signalApplyBtn');
-                if (!btn) return;
-                // Importing the sheet itself is always allowed so alerts get the sheet data even with no field changes.
-                btn.disabled = !signalReview;
-                btn.textContent = n ? `Apply ${n} update${n === 1 ? '' : 's'}` : 'Save sheet';
+            function openGroundTruth(category) {
+                openCsvImportModal('signals');
+                if (category && ensureSignalSheets()[category]) gtShowReport(category);
             }
 
-            function applySignalReview() {
-                if (!signalReview) return;
-                const { parsed, rec } = signalReview;
-                const merged = new Map();
-                document.querySelectorAll('#signalReview .signal-apply:checked').forEach(cb => {
-                    const h = rec.held[+cb.dataset.g];
-                    const f = cb.dataset.f;
-                    h.updates.forEach(u => {
-                        if (!(f in u.fields)) return;
-                        if (!merged.has(u.idx)) merged.set(u.idx, { idx: u.idx, fields: {} });
-                        merged.get(u.idx).fields[f] = u.fields[f];
-                    });
+            function gtUpdateLink() {
+                const el = document.getElementById('mainGtLine');
+                if (!el) return;
+                const sel = document.getElementById('mainCategory');
+                const cat = sel ? sel.value : 'all';
+                if (!cat || cat === 'all') { el.hidden = true; return; }
+                const sh = ensureSignalSheets()[cat];
+                el.hidden = false;
+                el.innerHTML = `<button type="button" class="gt-link" data-cat="${escHtml(cat)}">Ground truth: ${sh ? `checked ${escHtml(gtAgo(sh.importedAt))}` : 'not checked yet'}</button>`;
+            }
+
+            function gtSec(id, title, count, body, defOpen) {
+                const isOpen = GT.open[id] === undefined ? defOpen : GT.open[id];
+                return `<details class="gt-sec" data-sec="${id}"${isOpen ? ' open' : ''}><summary><span>${title}</span><span class="signal-count">${count}</span></summary><div class="gt-sec-body">${body}</div></details>`;
+            }
+            function gtCap(id, items, render) {
+                const all = GT.showAll[id];
+                const shown = all ? items : items.slice(0, GT_ROW_CAP);
+                let html = shown.map(render).join('');
+                if (!all && items.length > GT_ROW_CAP) html += `<button type="button" class="btn btn-secondary btn-sm gt-more" data-gt="more" data-sec="${id}">Show all ${items.length}</button>`;
+                return html || '<div class="muted small">None.</div>';
+            }
+            const gtOpenButtons = row => row.idx.map((ix, i) => `<button type="button" class="btn btn-secondary btn-sm" data-gt="open-trade" data-idx="${ix}">${row.idx.length > 1 ? `Open lot ${i + 1}` : 'Open trade'}</button>`).join('');
+
+            function gtDiscText(r, category) {
+                const s = r.sheet, a = r.app;
+                const L = `<b>${escHtml(r.label)}</b>`;
+                const on = d => d ? ` on ${gtDate(d)}` : '';
+                const at = v => v == null ? '' : ` at ${money2(v)}`;
+                const entered = `entered ${gtDate(a && a.firstEntryDate)} at ${gtMoney(a && a.avgEntry)}`;
+                switch (r.status) {
+                    case 'sheet_closed_app_open': return `Sheet closed ${L}${on(s.closed)}${at(s.exit)} \u2014 you still hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'sheet_open_app_closed':
+                        return a.expiredUnrecorded
+                            ? `${L}: sheet still open \u2014 expired ${gtDate(a.lastExitDate)} with no exit recorded (${entered})`
+                            : `${L}: sheet still open \u2014 you closed${on(a.lastExitDate)}${at(a.avgExit)} (${entered})`;
+                    case 'app_mixed': return `${L}: ${escHtml(r.note)} (${entered})`;
+                    case 'app_only_open': return `${L} is in your ${escHtml(category)} list but not on the sheet \u2014 you hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'other_category': return `${L} is on the sheet; in your app under <b>${escHtml(r.otherCategory)}</b> (${entered})`;
+                    default: return L;
+                }
+            }
+
+            function gtVerdictChip(e) {
+                if (!e) return '';
+                if (e.verdict === 'same') return '<span class="chip">Same</span>';
+                const n = Math.abs(e.diffPct).toFixed(1);
+                return e.verdict === 'worse' ? `<span class="chip chip-amber">You paid ${n}% more</span>` : `<span class="chip gt-chip-good">You paid ${n}% less</span>`;
+            }
+
+            function gtEntryRow(r) {
+                const s = r.sheet, a = r.app, e = r.entry;
+                let html = `<div class="gt-erow"><div class="gt-e-name"><b>${escHtml(r.label)}</b></div>` +
+                    `<div class="gt-e-c" data-l="Sheet">${gtMoney(s.entry)} \u00b7 ${gtDate(s.opened)}</div>` +
+                    `<div class="gt-e-c" data-l="You">${gtMoney(a.avgEntry)} \u00b7 ${gtDate(a.firstEntryDate)}${e.daysLate > 0 ? ` (${e.daysLate} d late)` : ''}</div>` +
+                    `<div class="gt-e-c" data-l="Qty">${gtQty(a.qty)}</div>` +
+                    `<div class="gt-e-c gt-e-diff">${gtPct(e.diffPct, true)} ${gtVerdictChip(e)}</div>`;
+                if (r.status === 'closed_both') {
+                    const x = r.exit;
+                    html += x
+                        ? `<div class="gt-e-exit"><span>Exit \u2014 sheet ${gtMoney(s.exit)} (${gtPct(x.sheetPct, true)}${s.closed ? `, ${gtDate(s.closed)}` : ''})</span><span>you ${gtMoney(a.avgExit)} (${gtPct(x.appPct, true)}${a.lastExitDate ? `, ${gtDate(a.lastExitDate)}` : ''})</span>${x.diffPct != null ? `<span>${gtPct(x.diffPct, true)} vs sheet${x.daysDiff ? `, ${x.daysDiff > 0 ? `${x.daysDiff} d later` : `${-x.daysDiff} d earlier`}` : ''}</span>` : ''}</div>`
+                        : '<div class="gt-e-exit"><span>No exit price recorded to compare.</span></div>';
+                }
+                return html + '</div>';
+            }
+
+            function gtUpdates(rep) {
+                return rep.rows.flatMap(r => r.updates.map(u => ({ u, row: r })));
+            }
+
+            function gtRenderReport() {
+                const el = document.getElementById('gtReport');
+                const rep = gtBuildReport(GT.category);
+                GT.report = rep;
+                if (!rep) { gtShowPaste(); return; }
+                const c = rep.counts;
+                const sh = ensureSignalSheets()[GT.category];
+                const upd = gtSheetUpdatedText(rep.sheetUpdated);
+                const head = `<div class="gt-head"><button type="button" class="btn btn-secondary btn-sm" data-gt="back">\u2190 Paste another</button>` +
+                    `<button type="button" class="btn btn-secondary btn-sm" data-gt="copy">Copy report</button></div>` +
+                    `<h3 class="gt-title">${escHtml(GT.category)}</h3><div class="muted small">Checked ${escHtml(gtWhen(sh.importedAt))}${upd ? ` \u00b7 sheet updated ${escHtml(upd)}` : ''}</div>` +
+                    (GT.warnings.length ? `<div class="muted small">${GT.warnings.length} row${GT.warnings.length === 1 ? '' : 's'} could not be read from the paste.</div>` : '');
+                const summary = `<div class="gt-summary"><div><b>Sheet:</b> ${c.sheetOpen} open \u00b7 ${c.sheetClosed} closed</div><div><b>You:</b> ${c.appOpen} open \u00b7 ${c.appClosed} closed</div>` +
+                    `<div class="gt-ok">\u2714 matched open ${c.matchedOpen} \u00b7 \u2714 matched closed ${c.matchedClosed}</div>` +
+                    `<div class="${c.discrepancies ? 'gt-warn' : 'gt-ok'}">\u26a0 ${c.discrepancies} discrepanc${c.discrepancies === 1 ? 'y' : 'ies'}</div>` +
+                    `<div>${c.targetUpdates} target update${c.targetUpdates === 1 ? '' : 's'}</div></div>`;
+
+                const by = st => rep.rows.filter(r => r.status === st);
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category'].includes(r.status));
+                const discHtml = gtCap('disc', disc, r => `<div class="gt-item"><div class="gt-item-text">${gtDiscText(r, GT.category)}</div><div class="gt-item-actions">${gtOpenButtons(r)}${r.status === 'other_category' ? `<button type="button" class="btn btn-primary btn-sm" data-gt="move" data-idx="${r.idx.join(',')}">Move to ${escHtml(GT.category)}</button>` : ''}</div></div>`);
+
+                const entryRows = rep.rows.filter(r => (r.status === 'open_both' || r.status === 'closed_both') && r.entry);
+                const openE = entryRows.filter(r => r.status === 'open_both');
+                const avg = openE.length ? openE.reduce((a, r) => a + r.entry.diffPct, 0) / openE.length : null;
+                const rollup = avg == null ? '' : `<div class="gt-rollup">Average entry difference: <b>${gtPct(avg, true)}</b> (you paid ${Math.abs(avg) < 0.05 ? 'about the same' : avg > 0 ? 'more' : 'less'}) across ${openE.length} open position${openE.length === 1 ? '' : 's'}</div>`;
+                const entriesHtml = rollup + (entryRows.length ? '<div class="gt-ehead"><div>Position</div><div>Sheet entry</div><div>Your avg entry</div><div>Qty</div><div>Difference</div></div>' : '') + gtCap('entries', entryRows, gtEntryRow);
+
+                const ups = gtUpdates(rep);
+                const checkedN = ups.filter(x => !GT.unchecked.has(x.u.idx)).length;
+                const updHtml = ups.length
+                    ? `<div class="gt-upd-tools"><button type="button" class="gt-linkbtn" data-gt="all">Select all</button><button type="button" class="gt-linkbtn" data-gt="none">Select none</button></div>` +
+                      gtCap('targets', ups, ({ u, row }) => {
+                          const t = tradesData[u.idx] || {};
+                          const hasTarget = 'profit_exit' in u.fields || 'target_share_price' in u.fields;
+                          const parts = Object.entries(u.fields).filter(([f]) => !hasTarget || f === 'profit_exit' || f === 'target_share_price').map(([f, v]) => {
+                              const cur = t[f];
+                              const fmt = x => x == null || x === '' ? 'none' : (f === 'signal_date' ? gtDate(x) : money2(x));
+                              return `${GT_FIELD_LABELS[f]} ${f === 'signal_date' ? gtDate(v) : money2(v)} <span class="muted">(yours: ${escHtml(fmt(cur))})</span>`;
+                          });
+                          const lot = row.idx.length > 1 ? ` <span class="muted">\u00b7 lot entered ${gtDate(t.entry_date)}</span>` : '';
+                          return `<label class="gt-upd"><input type="checkbox" data-gt="upd" data-idx="${u.idx}"${GT.unchecked.has(u.idx) ? '' : ' checked'}><span><b>${escHtml(row.label)}</b>${lot}<br>${parts.join(' \u00b7 ')}</span></label>`;
+                      }) +
+                      `<button type="button" class="btn btn-primary gt-apply" data-gt="apply"${checkedN ? '' : ' disabled'}>Update ${checkedN} trade${checkedN === 1 ? '' : 's'}</button>`
+                    : '<div class="gt-ok-line">All targets match the sheet \u2713</div>';
+                const updNote = '<div class="muted small gt-note">Loss exits are not on this sheet \u2014 set those per trade. Targets also record the sheet\u2019s signal entry and date for the slippage column; entries, quantities and exits are never changed here.</div>';
+
+                const notTaken = by('sheet_only_open');
+                const notTakenHtml = gtCap('notTaken', notTaken, r => `<div class="gt-item"><div class="gt-item-text"><b>${escHtml(r.label)}</b>${r.sheet.isNew ? ' <span class="signal-badge">NEW</span>' : ''}<div class="muted small">Opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)} \u00b7 now ${gtMoney(r.sheet.price)} \u00b7 target ${gtMoney(r.sheet.target)}</div></div></div>`);
+                const appOnlyClosed = by('app_only_closed');
+                const appOnlyHtml = gtCap('appOnly', appOnlyClosed, r => `<div class="gt-item"><div class="gt-item-text"><b>${escHtml(r.label)}</b><div class="muted small">${gtQty(r.app.qty)} \u00b7 entered ${gtDate(r.app.firstEntryDate)} at ${gtMoney(r.app.avgEntry)} \u00b7 ${r.app.expiredUnrecorded ? `expired ${gtDate(r.app.lastExitDate)}` : `exited ${gtDate(r.app.lastExitDate)} at ${gtMoney(r.app.avgExit)}`}</div></div><div class="gt-item-actions">${gtOpenButtons(r)}</div></div>`);
+                const sheetClosedOnly = by('sheet_only_closed');
+                const sheetOnlyHtml = gtCap('sheetOnly', sheetClosedOnly, r => `<div class="gt-item"><div class="gt-item-text"><b>${escHtml(r.label)}</b><div class="muted small">${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)} \u00b7 ${gtMoney(r.sheet.entry)} \u2192 ${gtMoney(r.sheet.exit)} (${gtPct(r.sheet.pct, true)})</div></div></div>`);
+
+                el.innerHTML = head + summary +
+                    gtSec('disc', '\u26a0 Discrepancies', disc.length, disc.length ? discHtml : '<div class="gt-ok-line">Sheet and app agree on what is open and closed \u2713</div>', true) +
+                    gtSec('entries', 'Entries: yours vs. the sheet', entryRows.length, entriesHtml, true) +
+                    gtSec('targets', 'Targets', ups.length, updHtml + updNote, true) +
+                    gtSec('notTaken', 'Open on the sheet, not taken', notTaken.length, notTakenHtml, true) +
+                    gtSec('appOnly', 'In the app, not on the sheet \u2014 closed', appOnlyClosed.length, appOnlyHtml, false) +
+                    gtSec('sheetOnly', 'Closed on the sheet, never taken', sheetClosedOnly.length, sheetOnlyHtml, false);
+            }
+
+            function gtReportText(rep) {
+                const c = rep.counts, strip = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+                const L = [`Ground truth \u2014 ${rep.category}${rep.sheetUpdated ? ` (${rep.sheetUpdated})` : ''}`,
+                    `Sheet: ${c.sheetOpen} open, ${c.sheetClosed} closed | You: ${c.appOpen} open, ${c.appClosed} closed | matched open ${c.matchedOpen}, matched closed ${c.matchedClosed} | ${c.discrepancies} discrepancies | ${c.targetUpdates} target updates`, '', 'DISCREPANCIES'];
+                const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category'].includes(r.status));
+                disc.forEach(r => L.push(`- ${strip(gtDiscText(r, rep.category))}`));
+                if (!disc.length) L.push('- none');
+                L.push('', 'ENTRIES (yours vs. the sheet)');
+                rep.rows.filter(r => (r.status === 'open_both' || r.status === 'closed_both') && r.entry).forEach(r => {
+                    L.push(`- ${r.label}: sheet ${gtMoney(r.sheet.entry)} (${gtDate(r.sheet.opened)}) vs you ${gtMoney(r.app.avgEntry)} (${gtDate(r.app.firstEntryDate)}) \u00d7${gtQty(r.app.qty)}, ${gtPct(r.entry.diffPct, true)}${r.entry.verdict === 'same' ? ' same' : r.entry.verdict === 'worse' ? ' paid more' : ' paid less'}${r.exit ? `; exit sheet ${gtMoney(r.sheet.exit)} vs you ${gtMoney(r.app.avgExit)}` : ''}`);
                 });
-                const changed = HeresySignals.applySignalUpdates(tradesData, [...merged.values()]);
-                appState.signals = { open: parsed.open, closed: parsed.closed, importedAt: new Date().toISOString() };
+                L.push('', 'TARGETS TO UPDATE');
+                const ups = gtUpdates(rep);
+                ups.forEach(({ u, row }) => L.push(`- ${row.label}: ${Object.entries(u.fields).map(([f, v]) => `${GT_FIELD_LABELS[f]} ${f === 'signal_date' ? gtDate(v) : money2(v)}`).join(', ')}`));
+                if (!ups.length) L.push('- all targets match the sheet');
+                return L.join('\n');
+            }
+
+            async function gtCopy() {
+                const text = gtReportText(GT.report);
+                try { await navigator.clipboard.writeText(text); }
+                catch (_e) {
+                    const ta = document.createElement('textarea');
+                    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                    document.body.appendChild(ta); ta.select();
+                    try { document.execCommand('copy'); } catch (_e2) { /* ignore */ }
+                    ta.remove();
+                }
+                showToast('Report copied.', 'success');
+            }
+
+            function gtApply() {
+                const rep = GT.report;
+                if (!rep) return;
+                const updates = gtUpdates(rep).filter(x => !GT.unchecked.has(x.u.idx)).map(x => x.u);
+                const changed = HeresySignals.applyGroundTruthUpdates(tradesData, updates);
                 saveState();
                 refreshAllViews();
-                signalReview = { parsed, rec: HeresySignals.reconcile(parsed, tradesData, todayIso()) };
-                renderSignalReview(signalReview);
-                renderSignalLastImport();
-                showToast(`Signal sheet saved: ${changed} trade${changed === 1 ? '' : 's'} updated, ${rec.exitSignals.length} exit signal${rec.exitSignals.length === 1 ? '' : 's'}.`, 'success');
+                refreshAlerts();
+                gtRenderReport();
+                gtUpdateLink();
+                showToast(`${changed} trade${changed === 1 ? '' : 's'} updated from the sheet.`, 'success');
             }
+
+            // Re-render after a trade was edited or moved while the report is showing.
+            function gtAfterTradeChange() {
+                if (GT.view === 'report' && document.getElementById('csvImportOverlay').classList.contains('show')) gtRenderReport();
+                gtUpdateLink();
+            }
+
+            function gtInit() {
+                const root = document.getElementById('csvTabSignals');
+                root.addEventListener('click', e => {
+                    const b = e.target.closest('[data-gt]');
+                    if (!b) return;
+                    const act = b.dataset.gt;
+                    if (act === 'check') gtCheck();
+                    else if (act === 'clear') { document.getElementById('gtPaste').value = ''; document.getElementById('gtDetected').textContent = ''; document.getElementById('gtMsg').textContent = ''; }
+                    else if (act === 'view') gtShowReport(b.dataset.cat);
+                    else if (act === 'back') { GT.report = null; gtShowPaste(); }
+                    else if (act === 'copy') gtCopy();
+                    else if (act === 'apply') gtApply();
+                    else if (act === 'all' || act === 'none') {
+                        GT.unchecked = act === 'all' ? new Set() : new Set(gtUpdates(GT.report).map(x => x.u.idx));
+                        gtRenderReport();
+                    } else if (act === 'more') { GT.showAll[b.dataset.sec] = true; gtRenderReport(); }
+                    else if (act === 'open-trade') showEditTradeModal(+b.dataset.idx);
+                    else if (act === 'move') {
+                        const idxs = b.dataset.idx.split(',').map(Number);
+                        idxs.forEach(i => { if (tradesData[i]) tradesData[i].category = GT.category; });
+                        saveState();
+                        refreshAllViews();
+                        refreshAlerts();
+                        gtRenderReport();
+                        showToast(`Moved to ${GT.category}.`, 'success');
+                    }
+                });
+                root.addEventListener('change', e => {
+                    const cb = e.target.closest('input[data-gt="upd"]');
+                    if (!cb) return;
+                    const idx = +cb.dataset.idx;
+                    if (cb.checked) GT.unchecked.delete(idx); else GT.unchecked.add(idx);
+                    gtRenderReport();
+                });
+                root.addEventListener('toggle', e => {
+                    if (e.target.matches && e.target.matches('details.gt-sec')) GT.open[e.target.dataset.sec] = e.target.open;
+                }, true);
+                document.getElementById('gtPaste').addEventListener('input', gtOnPaste);
+                document.getElementById('mainGtLine').addEventListener('click', e => {
+                    const b = e.target.closest('.gt-link');
+                    if (b) openGroundTruth(b.dataset.cat);
+                });
+            }
+
+            gtInit();
 
             // ===== Alerts (#alertsOverlay / #alertsBody, bell button #alertsBtn) =====
             let appAlerts = [];
@@ -5948,12 +6263,15 @@
             function refreshAlerts() {
                 const today = todayIso();
                 const st = getAlertSettings();
-                let exitSignals = [], notHeld = [];
-                if (appState.signals && Array.isArray(appState.signals.open)) {
-                    const rec = HeresySignals.reconcile(appState.signals, tradesData, today);
-                    exitSignals = rec.exitSignals;
-                    notHeld = rec.notHeld;
-                }
+                const exitSignals = [], notHeld = [];
+                Object.keys(ensureSignalSheets()).forEach(cat => {
+                    const rep = gtBuildReport(cat);
+                    if (!rep) return;
+                    rep.rows.forEach(r => {
+                        if (r.status === 'sheet_closed_app_open') exitSignals.push({ signal: r.signal, idx: r.idx.filter(i => !tradesData[i].exit_date), trades: r.idx.map(i => tradesData[i]) });
+                        else if (r.status === 'sheet_only_open' && (r.signal.isNew || (r.signal.opened && r.signal.opened >= addDaysIso(today, -14)))) notHeld.push(r.signal);
+                    });
+                });
                 appAlerts = HeresySignals.evaluateAlerts(tradesData, buildAlertQuotes(), { today, nearPct: st.nearPct, expiryDays: st.expiryDays, exitSignals, notHeld });
                 appAlerts.forEach(a => { a.message = humanizeLabels(a.message); });
                 alertsByIdx = new Map();
@@ -6052,7 +6370,7 @@
             function openAlertTarget(idx) {
                 closeAlertsPanel();
                 if (idx >= 0 && tradesData[idx]) showEditTradeModal(idx);
-                else openCsvImportModal('signals');
+                else openGroundTruth();
             }
 
             function openExpiredConfirm() {
@@ -7936,6 +8254,7 @@
 
             function closeTradeModal() {
                 document.getElementById('tradeModalOverlay').classList.remove('show');
+                if (typeof gtAfterTradeChange === 'function') gtAfterTradeChange();
             }
 
             document.addEventListener('keydown', function(e) {
@@ -8944,7 +9263,7 @@
                     }
                     else if (action === 'settings') openSettingsModal();
                     else if (action === 'importCsv') openCsvImportModal();
-                    else if (action === 'signals') openCsvImportModal('signals');
+                    else if (action === 'signals') openGroundTruth();
                     else if (action === 'funding') openFundingModal();
                     else if (action === 'alerts') openAlertsPanel();
                     else if (action === 'lock') signOut();

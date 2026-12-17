@@ -27,7 +27,7 @@ test('option market key date part is stable', () => {
 
 test('upgradeState fills defaults and round-trips unknown fields', () => {
     const up = api.upgradeState({ trades: [{ ticker: 'X', signal_entry: 1 }], extra: { a: 1 } });
-    assert.deepStrictEqual([up.funding, up.snapshots, up.signals, up.schema], [[], [], null, 'heresy/1']);
+    assert.deepStrictEqual([up.funding, up.snapshots, up.signalSheets, up.schema], [[], [], {}, 'heresy/1']);
     assert.deepStrictEqual(up.extra, { a: 1 });
     assert.strictEqual(up.trades[0].signal_entry, 1);
     assert.ok(api.isValidState({ trades: [] }) && !api.isValidState({}));
