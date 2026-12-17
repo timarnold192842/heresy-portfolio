@@ -1588,6 +1588,10 @@
                 table.trade-table tr:hover td:not(.summary-row td) { background-color: var(--hover); }
                 table.trade-table tr:hover td.positive:not(.summary-row td), table.trade-table tr:hover td.negative:not(.summary-row td), table.trade-table tr:hover td.expires-soon:not(.summary-row td) { filter: brightness(1.25); }
                 tr.no-data td { background-color: rgba(248, 113, 113, 0.1) !important; }
+                tr.closed, .trade-row.closed { background-color: var(--surface-2); }
+                table.trade-table tr:hover td.positive:not(.summary-row td) { background-color: var(--pos-bg); }
+                table.trade-table tr:hover td.negative:not(.summary-row td) { background-color: var(--neg-bg); }
+                table.trade-table tr:hover td.expires-soon:not(.summary-row td) { background-color: var(--warn-bg); }
                 table.trade-table th, table.trade-table td, .csv-plan-table th, .csv-plan-table td { border-bottom-color: var(--border); }
                 .sync-banner { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
                 .sync-banner.demo-banner { background: rgba(59, 130, 246, 0.14); border-color: rgba(96, 165, 250, 0.4); color: #bfdbfe; }
