@@ -380,18 +380,28 @@ export async function handlePlaid(request, env, url) {
         const item = await env.DB.prepare('SELECT token FROM plaid_item WHERE item_id = ?').bind(body.item_id).first();
         if (!item) return json({ error: 'item_not_found', message: 'That linked account no longer exists.' }, 404);
         req.access_token = await unseal(env, item.token);
-      } else {
-        req.products = ['investments'];
       }
-      // OAuth brokers return to this address; it must be an allowed redirect URI in the Plaid dashboard.
-      try {
-        const d = await plaidPost(env, '/link/token/create', { ...req, redirect_uri: `${url.origin}/` });
-        return json({ link_token: d.link_token, redirect: true });
-      } catch (e) {
-        if (!['INVALID_FIELD', 'INVALID_REQUEST'].includes(e.code)) throw e;
-        const d = await plaidPost(env, '/link/token/create', req);
-        return json({ link_token: d.link_token, redirect: false });
+      // New links first use the same product set as the Paths app (the one Schwab/Fidelity OAuth access was
+      // granted for); accounts without Transactions fall back to Investments only.
+      const variants = body.item_id ? [{}] : [
+        { products: ['transactions'], optional_products: ['investments'] },
+        { products: ['investments'] }
+      ];
+      let lastErr;
+      for (const v of variants) {
+        // OAuth brokers return to this address; it must be an allowed redirect URI in the Plaid dashboard.
+        for (const redirect of [true, false]) {
+          try {
+            const d = await plaidPost(env, '/link/token/create', { ...req, ...v, ...(redirect ? { redirect_uri: `${url.origin}/` } : {}) });
+            return json({ link_token: d.link_token, redirect, products: v.products || null });
+          } catch (e) {
+            lastErr = e;
+            if (e.code === 'INVALID_PRODUCT') break;
+            if (!(redirect && ['INVALID_FIELD', 'INVALID_REQUEST'].includes(e.code))) throw e;
+          }
+        }
       }
+      throw lastErr;
     }
 
     if (path === '/api/plaid/exchange' && method === 'POST') {
