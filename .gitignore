@@ -1,6 +1,8 @@
 node_modules/
 .env
 .DS_Store
-data/state.json.tmp
-data/plaid-items.json
-data/*.tmp
+server/public/
+server/.dev.vars
+server/.wrangler/
+server/.private-migration.json
+*.backup.json

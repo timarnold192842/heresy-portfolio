@@ -1,0 +1,19 @@
+name = "heresy"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+PLAID_ENV = "production"
+
+[triggers]
+crons = ["30 11 * * *"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "heresy"
+database_id = "422e0fb4-46b4-4dac-b412-68550f33ffff"

@@ -1,17 +1,1 @@
-{
-  "name": "heresy-portfolio",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Hosted trade portfolio with persistent server-side storage",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "engines": {
-    "node": ">=18"
-  },
-  "dependencies": {
-    "express": "^4.21.2"
-  }
-}
+{"private":true,"scripts":{"test":"node --test \"tests/**/*.test.*\"","stage":"node scripts/stage-server.mjs","dev":"node scripts/stage-server.mjs && cd server && npx wrangler dev"}}
