@@ -6042,15 +6042,15 @@
                 const at = v => v == null ? '' : ` at ${money2(v)}`;
                 const entered = `entered ${gtDate(a && a.firstEntryDate)} at ${gtMoney(a && a.avgEntry)}`;
                 switch (r.status) {
-                    case 'sheet_closed_app_open': return `Sheet closed ${L}${on(s.closed)}${at(s.exit)} \u2014 you still hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'sheet_closed_app_open': return `The ${escHtml(category)} signal sheet closed ${L}${on(s.closed)}${at(s.exit)}, but your portfolio still holds ${gtQty(a.openQty)} (${entered})`;
                     case 'sheet_open_app_closed':
                         return a.expiredUnrecorded
-                            ? `${L}: sheet still open \u2014 expired ${gtDate(a.lastExitDate)} with no exit recorded (${entered})`
-                            : `${L}: sheet still open \u2014 you closed${on(a.lastExitDate)}${at(a.avgExit)} (${entered})`;
+                            ? `${L}: still open on the ${escHtml(category)} signal sheet, but expired ${gtDate(a.lastExitDate)} in your portfolio with no exit recorded (${entered})`
+                            : `${L}: still open on the ${escHtml(category)} signal sheet, but you closed it in your portfolio${on(a.lastExitDate)}${at(a.avgExit)} (${entered})`;
                     case 'app_mixed': return `${L}: ${escHtml(r.note)} (${entered})`;
-                    case 'app_only_open': return `${L} is in your ${escHtml(category)} list but not on the sheet \u2014 you hold ${gtQty(a.openQty)} (${entered})`;
-                    case 'app_other_sheet': return `${L} is in your ${escHtml(category)} list but is on the <b>${escHtml(r.sheetCategory)}</b> sheet (${entered})`;
-                    case 'other_category': return `${L} is on the sheet; in your app under <b>${escHtml(r.otherCategory)}</b> (${entered})`;
+                    case 'app_only_open': return `${L} is in your portfolio under ${escHtml(category)} but not on the ${escHtml(category)} signal sheet \u2014 you hold ${gtQty(a.openQty)} (${entered})`;
+                    case 'app_other_sheet': return `${L} is in your portfolio under ${escHtml(category)} but is on the <b>${escHtml(r.sheetCategory)}</b> signal sheet (${entered})`;
+                    case 'other_category': return `${L} is on the ${escHtml(category)} signal sheet, but in your portfolio it is under <b>${escHtml(r.otherCategory)}</b> (${entered})`;
                     default: return L;
                 }
             }
@@ -6072,7 +6072,7 @@
                 if (r.status === 'closed_both') {
                     const x = r.exit;
                     html += x
-                        ? `<div class="gt-e-exit"><span>Exit \u2014 sheet ${gtMoney(s.exit)} (${gtPct(x.sheetPct, true)}${s.closed ? `, ${gtDate(s.closed)}` : ''})</span><span>you ${gtMoney(a.avgExit)} (${gtPct(x.appPct, true)}${a.lastExitDate ? `, ${gtDate(a.lastExitDate)}` : ''})</span>${x.diffPct != null ? `<span>${gtPct(x.diffPct, true)} vs sheet${x.daysDiff ? `, ${x.daysDiff > 0 ? `${x.daysDiff} d later` : `${-x.daysDiff} d earlier`}` : ''}</span>` : ''}</div>`
+                        ? `<div class="gt-e-exit"><span>Exit \u2014 signal sheet ${gtMoney(s.exit)} (${gtPct(x.sheetPct, true)}${s.closed ? `, ${gtDate(s.closed)}` : ''})</span><span>you ${gtMoney(a.avgExit)} (${gtPct(x.appPct, true)}${a.lastExitDate ? `, ${gtDate(a.lastExitDate)}` : ''})</span>${x.diffPct != null ? `<span>${gtPct(x.diffPct, true)} vs sheet${x.daysDiff ? `, ${x.daysDiff > 0 ? `${x.daysDiff} d later` : `${-x.daysDiff} d earlier`}` : ''}</span>` : ''}</div>`
                         : '<div class="gt-e-exit"><span>No exit price recorded to compare.</span></div>';
                 }
                 return html + '</div>';
@@ -6094,7 +6094,7 @@
                     `<button type="button" class="btn btn-secondary btn-sm" data-gt="copy">Copy report</button></div>` +
                     `<h3 class="gt-title">${escHtml(GT.category)}</h3><div class="muted small">Checked ${escHtml(gtWhen(sh.importedAt))}${upd ? ` \u00b7 sheet updated ${escHtml(upd)}` : ''}</div>` +
                     (GT.warnings.length ? `<div class="muted small">${GT.warnings.length} row${GT.warnings.length === 1 ? '' : 's'} could not be read from the paste.</div>` : '');
-                const summary = `<div class="gt-summary"><div><b>Sheet:</b> ${c.sheetOpen} open \u00b7 ${c.sheetClosed} closed</div><div><b>You:</b> ${c.appOpen} open \u00b7 ${c.appClosed} closed</div>` +
+                const summary = `<div class="gt-summary"><div><b>Signal sheet:</b> ${c.sheetOpen} open \u00b7 ${c.sheetClosed} closed</div><div><b>Your portfolio:</b> ${c.appOpen} open \u00b7 ${c.appClosed} closed</div>` +
                     `<div class="gt-ok">\u2714 matched open ${c.matchedOpen} \u00b7 \u2714 matched closed ${c.matchedClosed}</div>` +
                     `<div class="${c.discrepancies ? 'gt-warn' : 'gt-ok'}">\u26a0 ${c.discrepancies} discrepanc${c.discrepancies === 1 ? 'y' : 'ies'}</div>` +
                     `<div>${c.targetUpdates} target update${c.targetUpdates === 1 ? '' : 's'}</div></div>`;
@@ -6107,7 +6107,7 @@
                 const openE = entryRows.filter(r => r.status === 'open_both');
                 const avg = openE.length ? openE.reduce((a, r) => a + r.entry.diffPct, 0) / openE.length : null;
                 const rollup = avg == null ? '' : `<div class="gt-rollup">Average entry difference: <b>${gtPct(avg, true)}</b> (you paid ${Math.abs(avg) < 0.05 ? 'about the same' : avg > 0 ? 'more' : 'less'}) across ${openE.length} open position${openE.length === 1 ? '' : 's'}</div>`;
-                const entriesHtml = rollup + (entryRows.length ? '<div class="gt-ehead"><div>Position</div><div>Sheet entry</div><div>Your avg entry</div><div>Qty</div><div>Difference</div></div>' : '') + gtCap('entries', entryRows, gtEntryRow);
+                const entriesHtml = rollup + (entryRows.length ? '<div class="gt-ehead"><div>Position</div><div>Signal sheet entry</div><div>Your avg entry</div><div>Qty</div><div>Difference</div></div>' : '') + gtCap('entries', entryRows, gtEntryRow);
 
                 const ups = gtUpdates(rep);
                 const checkedN = ups.filter(x => !GT.unchecked.has(x.u.idx)).length;
@@ -6125,8 +6125,8 @@
                           return `<label class="gt-upd"><input type="checkbox" data-gt="upd" data-idx="${u.idx}"${GT.unchecked.has(u.idx) ? '' : ' checked'}><span><b>${escHtml(row.label)}</b>${lot}<br>${parts.join(' \u00b7 ')}</span></label>`;
                       }) +
                       `<button type="button" class="btn btn-primary gt-apply" data-gt="apply"${checkedN ? '' : ' disabled'}>Update ${checkedN} trade${checkedN === 1 ? '' : 's'}</button>`
-                    : '<div class="gt-ok-line">All targets match the sheet \u2713</div>';
-                const updNote = '<div class="muted small gt-note">Loss exits are not on this sheet \u2014 set those per trade. Targets also record the sheet\u2019s signal entry and date for the slippage column; entries, quantities and exits are never changed here.</div>';
+                    : '<div class="gt-ok-line">All targets match the signal sheet \u2713</div>';
+                const updNote = '<div class="muted small gt-note">Loss exits are not on the signal sheet \u2014 set those per trade. Targets also record the signal sheet\u2019s entry and date for the slippage column; entries, quantities and exits are never changed here.</div>';
 
                 const notTaken = by('sheet_only_open');
                 const notTakenHtml = gtCap('notTaken', notTaken, r => `<div class="gt-item"><div class="gt-item-text"><b>${escHtml(r.label)}</b>${r.sheet.isNew ? ' <span class="signal-badge">NEW</span>' : ''}<div class="muted small">Opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)} \u00b7 now ${gtMoney(r.sheet.price)} \u00b7 target ${gtMoney(r.sheet.target)}</div></div></div>`);
@@ -6136,34 +6136,34 @@
                 const sheetOnlyHtml = gtCap('sheetOnly', sheetClosedOnly, r => `<div class="gt-item"><div class="gt-item-text"><b>${escHtml(r.label)}</b><div class="muted small">${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)} \u00b7 ${gtMoney(r.sheet.entry)} \u2192 ${gtMoney(r.sheet.exit)} (${gtPct(r.sheet.pct, true)})</div></div></div>`);
 
                 el.innerHTML = head + summary +
-                    gtSec('disc', '\u26a0 Discrepancies', disc.length, disc.length ? discHtml : '<div class="gt-ok-line">Sheet and app agree on what is open and closed \u2713</div>', true) +
-                    gtSec('entries', 'Entries: yours vs. the sheet', entryRows.length, entriesHtml, true) +
+                    gtSec('disc', '\u26a0 Discrepancies', disc.length, disc.length ? discHtml : '<div class="gt-ok-line">Signal sheet and portfolio agree on what is open and closed \u2713</div>', true) +
+                    gtSec('entries', 'Entries: your portfolio vs. the signal sheet', entryRows.length, entriesHtml, true) +
                     gtSec('targets', 'Targets', ups.length, updHtml + updNote, true) +
-                    gtSec('notTaken', 'Open on the sheet, not taken', notTaken.length, notTakenHtml, true) +
-                    gtSec('appOnly', 'In the app, not on the sheet \u2014 closed', appOnlyClosed.length, appOnlyHtml, false) +
-                    gtSec('sheetOnly', 'Closed on the sheet, never taken', sheetClosedOnly.length, sheetOnlyHtml, false);
+                    gtSec('notTaken', 'Open on the signal sheet, not in your portfolio', notTaken.length, notTakenHtml, true) +
+                    gtSec('appOnly', 'Closed in your portfolio, not on the signal sheet', appOnlyClosed.length, appOnlyHtml, false) +
+                    gtSec('sheetOnly', 'Closed on the signal sheet, never in your portfolio', sheetClosedOnly.length, sheetOnlyHtml, false);
             }
 
             function gtReportText(rep) {
                 const c = rep.counts, strip = h => h.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
                 const L = [`Ground truth \u2014 ${rep.category}${rep.sheetUpdated ? ` (${rep.sheetUpdated})` : ''}`,
-                    `Sheet: ${c.sheetOpen} open, ${c.sheetClosed} closed | You: ${c.appOpen} open, ${c.appClosed} closed | matched open ${c.matchedOpen}, matched closed ${c.matchedClosed} | ${c.discrepancies} discrepancies | ${c.targetUpdates} target updates`, '', 'DISCREPANCIES'];
+                    `Signal sheet: ${c.sheetOpen} open, ${c.sheetClosed} closed | Your portfolio: ${c.appOpen} open, ${c.appClosed} closed | matched open ${c.matchedOpen}, matched closed ${c.matchedClosed} | ${c.discrepancies} discrepancies | ${c.targetUpdates} target updates`, '', 'DISCREPANCIES'];
                 const disc = rep.rows.filter(r => ['sheet_open_app_closed', 'sheet_closed_app_open', 'app_mixed', 'app_only_open', 'other_category', 'app_other_sheet'].includes(r.status));
                 disc.forEach(r => L.push(`- ${strip(gtDiscText(r, rep.category))}`));
                 if (!disc.length) L.push('- none');
-                L.push('', 'ENTRIES (yours vs. the sheet)');
+                L.push('', 'ENTRIES (your portfolio vs. the signal sheet)');
                 rep.rows.filter(r => (r.status === 'open_both' || r.status === 'closed_both') && r.entry).forEach(r => {
-                    L.push(`- ${r.label}: sheet ${gtMoney(r.sheet.entry)} (${gtDate(r.sheet.opened)}) vs you ${gtMoney(r.app.avgEntry)} (${gtDate(r.app.firstEntryDate)}) \u00d7${gtQty(r.app.qty)}, ${gtPct(r.entry.diffPct, true)}${r.entry.verdict === 'same' ? ' same' : r.entry.verdict === 'worse' ? ' paid more' : ' paid less'}${r.exit ? `; exit sheet ${gtMoney(r.sheet.exit)} vs you ${gtMoney(r.app.avgExit)}` : ''}`);
+                    L.push(`- ${r.label}: signal sheet ${gtMoney(r.sheet.entry)} (${gtDate(r.sheet.opened)}) vs your portfolio ${gtMoney(r.app.avgEntry)} (${gtDate(r.app.firstEntryDate)}) \u00d7${gtQty(r.app.qty)}, ${gtPct(r.entry.diffPct, true)}${r.entry.verdict === 'same' ? ' same' : r.entry.verdict === 'worse' ? ' paid more' : ' paid less'}${r.exit ? `; exit: signal sheet ${gtMoney(r.sheet.exit)} vs your portfolio ${gtMoney(r.app.avgExit)}` : ''}`);
                 });
                 L.push('', 'TARGETS TO UPDATE');
                 const ups = gtUpdates(rep);
                 ups.forEach(({ u, row }) => L.push(`- ${row.label}: ${Object.entries(u.fields).map(([f, v]) => `${GT_FIELD_LABELS[f]} ${f === 'signal_date' ? gtDate(v) : money2(v)}`).join(', ')}`));
-                if (!ups.length) L.push('- all targets match the sheet');
+                if (!ups.length) L.push('- all targets match the signal sheet');
                 const listOf = (title, rows, f) => { L.push('', title); if (!rows.length) L.push('- none'); rows.forEach(r => L.push(`- ${f(r)}`)); };
                 const rowsOf = st => rep.rows.filter(r => r.status === st);
-                listOf('OPEN ON THE SHEET, NOT TAKEN', rowsOf('sheet_only_open'), r => `${r.label} (opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)})`);
-                listOf('IN THE APP, NOT ON THE SHEET (CLOSED)', rowsOf('app_only_closed'), r => `${r.label} ×${gtQty(r.app.qty)}, entered ${gtDate(r.app.firstEntryDate)} at ${gtMoney(r.app.avgEntry)}, ${r.app.expiredUnrecorded ? `expired ${gtDate(r.app.lastExitDate)}` : `exited ${gtDate(r.app.lastExitDate)} at ${gtMoney(r.app.avgExit)}`}`);
-                listOf('CLOSED ON THE SHEET, NEVER TAKEN', rowsOf('sheet_only_closed'), r => `${r.label} (${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)})`);
+                listOf('OPEN ON THE SIGNAL SHEET, NOT IN YOUR PORTFOLIO', rowsOf('sheet_only_open'), r => `${r.label} (opened ${gtDate(r.sheet.opened)} at ${gtMoney(r.sheet.entry)})`);
+                listOf('CLOSED IN YOUR PORTFOLIO, NOT ON THE SIGNAL SHEET', rowsOf('app_only_closed'), r => `${r.label} ×${gtQty(r.app.qty)}, entered ${gtDate(r.app.firstEntryDate)} at ${gtMoney(r.app.avgEntry)}, ${r.app.expiredUnrecorded ? `expired ${gtDate(r.app.lastExitDate)}` : `exited ${gtDate(r.app.lastExitDate)} at ${gtMoney(r.app.avgExit)}`}`);
+                listOf('CLOSED ON THE SIGNAL SHEET, NEVER IN YOUR PORTFOLIO', rowsOf('sheet_only_closed'), r => `${r.label} (${gtDate(r.sheet.opened)} \u2192 ${gtDate(r.sheet.closed)})`);
                 if (GT.warnings && GT.warnings.length) listOf('PASTE WARNINGS', GT.warnings, w => w);
                 return L.join('\n');
             }
@@ -6191,7 +6191,7 @@
                 refreshAlerts();
                 gtRenderReport();
                 gtUpdateLink();
-                showToast(`${changed} trade${changed === 1 ? '' : 's'} updated from the sheet.`, 'success');
+                showToast(`${changed} trade${changed === 1 ? '' : 's'} updated from the signal sheet.`, 'success');
             }
 
             // Re-render after a trade was edited or moved while the report is showing.
