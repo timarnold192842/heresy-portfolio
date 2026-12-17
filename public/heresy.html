@@ -1745,6 +1745,10 @@
                 table.trade-table td[data-col="Trade"], table.trade-table th[data-col="Trade"] { position: sticky; left: 0; z-index: 2; background: var(--surface); }
                 table.trade-table thead th[data-col="Trade"] { z-index: 6; background: var(--surface-2); }
                 table.trade-table thead tr.summary-row td[data-col="Trade"] { z-index: 6; background: var(--surface-2); }
+                /* Tints are translucent in dark mode; layer them over an opaque base so scrolled rows never show through the sticky header. */
+                table.trade-table thead tr.summary-row td, table.trade-table thead tr.summary-row td.positive, table.trade-table thead tr.summary-row td.negative, table.trade-table thead tr.summary-row td:hover { background-color: var(--surface-2); }
+                table.trade-table thead tr.summary-row td.positive { background-image: linear-gradient(var(--pos-bg), var(--pos-bg)); }
+                table.trade-table thead tr.summary-row td.negative { background-image: linear-gradient(var(--neg-bg), var(--neg-bg)); }
                 table.trade-table tbody tr:hover td[data-col="Trade"] { background: var(--hover); }
                 table.trade-table td[data-col="Trade"] { max-width: 300px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
                 table.trade-table tbody tr { cursor: pointer; }
