@@ -471,7 +471,7 @@
       const row = Object.assign(base, { idx: lots.map((l) => l.idx).sort((a, b) => a - b), app, entry: null, exit: null, updates: [] });
       if (app.state === 'mixed') {
         row.status = 'app_mixed';
-        row.note = `Signal sheet ${s.state === 'open' ? 'still open' : `closed${sheetClosedWhen(s)}`}; your portfolio has ${app.openQty} open and ${app.qty - app.openQty} closed`;
+        row.note = `Heresy Financial ${s.state === 'open' ? 'still open' : `closed${sheetClosedWhen(s)}`}; the Web App has ${app.openQty} open and ${app.qty - app.openQty} closed`;
       } else if (s.state === 'open') {
         row.status = app.state === 'open' ? 'open_both' : 'sheet_open_app_closed';
         if (row.status === 'sheet_open_app_closed' && app.expiredUnrecorded) row.note = 'Expired with no exit recorded';
@@ -588,7 +588,7 @@
       for (const idx of ex.idx) {
         const when = ex.signal.closed ? ` on ${prettyDate(ex.signal.closed)}` : '';
         const at = ex.signal.exit != null ? ` at ${money(ex.signal.exit)}` : '';
-        add(idx, ex.signal.key || identityKey(ex.signal), 'action', 'signal_closed', `${label(ex.signal)} was closed on the signal sheet${when}${at} — consider selling`);
+        add(idx, ex.signal.key || identityKey(ex.signal), 'action', 'signal_closed', `${label(ex.signal)} was closed on Heresy Financial${when}${at} — consider selling`);
       }
     }
 

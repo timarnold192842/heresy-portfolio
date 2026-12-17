@@ -85,7 +85,7 @@ pull; the app shows a badge on Import when there is unreviewed broker data.
 
 ## 4. Ground truth (signal sheets)
 
-Terms used in the app and the report: **signal sheet** = the service's table for one category (the ground truth); **your portfolio** = the trades tracked in this app; **broker** = Schwab or Fidelity data arriving by sync or CSV.
+Sources, as named in the app and the report: **Heresy Financial** = the Heresy Financial website, whose per-category tables (signal sheets) are the ground truth; **Web App** = the trades tracked in this app; **Broker** = Schwab or Fidelity data arriving by sync or CSV.
 
 One sheet per category. On the service's "Table of Open and Closed Trades" page: select all,
 copy, paste into ⋯ → Ground truth. The category is detected from the page title. The last sheet
