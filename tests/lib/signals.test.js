@@ -425,3 +425,58 @@ test('parser: layout with Current Price before Gain/Loss and Expiration before S
   assert.equal(r.closed[0].key, 'XLB|2027-03-19|45|P');
   assert.equal(r.closed[1].type, 'stock');
 });
+
+test('parser: Tactical Cashflow layout (Long or Short, short legs)', () => {
+  const text = `## Open Positions
+Updated Dec 16, 2026 at 10:05 PM EST · prices may be delayed
+
+Date Opened▲ | Ticker▲ | Expiration Date▲ | Strike▲ | Call or Put▲ | Long or Short▲ | Entry Price▲ | Short Leg Target▲ | Current Price▲ | Current Gain/Loss▲ | Current Share Price▲ | Intrinsic Value▲ | Days to Expiry▲ | Notes▲ | Name▲ | Option Symbol▲
+
+Nov 13, 2026 | [KO](https://finance.yahoo.com/quote/KO290119C00080000/) | 19 Jan 2029 | $80 | Call | Long | $26.00 | – | $21.20 | -18.5 % | $93.14 | $13.14 | 765 | – | Coca-Cola Co | KO290119C00080000
+
+Dec 10, 2026NEW | [NKE](https://finance.yahoo.com/quote/NKE261218P00032000/) | 18 Dec 2026Expiring Soon | $32 | Put | Short | $0.64 | $0.32 | $0.62 | 3.1 % | $33.59 | $0.00 | 2 | – | Nike Inc | NKE261218P00032000
+
+## Closed Trades
+Average Trade Performance: **-5.6 %**2 closed trades
+
+Date Closed▲ | Date Opened▲ | Ticker▲ | Expiration Date▲ | Strike▲ | Call or Put▲ | Long or Short▲ | Entry Price▲ | Exit Price▲ | Percent Gain/Loss▲ | Name▲ | Current Share Price▲
+
+Dec 14, 2026NEW | Dec 10, 2026 | [ABBV](https://finance.yahoo.com/quote/ABBV/) | 18 Dec 2026 | $300 | Call | Short | $1.90 | $0.95 | 50.0 % | AbbVie Common Stock | $284.50
+
+Nov 6, 2026 | Aug 3, 2026 | [XOM](https://finance.yahoo.com/quote/XOM/) | 21 Jan 2028 | $125 | Call | Long | $38.00 | $47.00 | 23.7 % | Exxonmobil Holdings Corp | $146.90
+`;
+  const r = S.parseSignalSheet(text);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.open.length, 2);
+  assert.equal(r.open[1].side, 'short');
+  assert.equal(r.open[1].isNew, true);
+  assert.equal(r.open[0].signalPrice, 21.2);
+  assert.equal(r.closed.length, 2);
+  assert.equal(r.closed[1].key, 'XOM|2028-01-21|125|C');
+  assert.equal(r.closed[1].exit, 47);
+  const rep = gt(r, []);
+  assert.equal(rep.counts.shortLegsSkipped, 2);
+  assert.equal(rep.counts.sheetOpen, 1);
+});
+
+test('parser: Special Situations layout (stocks, no symbol, no trailing notes)', () => {
+  const text = `Date Opened▲ | Ticker▲ | Expiration Date▲ | Strike▲ | C/P/S▲ | Long or Short▲ | Entry Price▲ | Target Exit▲ | Current Price▲ | Current Gain/Loss▲ | Target Share Price▲ | Today's Share Price▲ | NOTES▲ | Stock Name▲ | Option Symbol▲
+
+Nov 19, 2026 | [ANT](https://finance.yahoo.com/quote/ANT/) | – | – | Shares | Long | $100.00 | $500.00 | $131.40 | 31.4 % | $500.00 | $131.40 | View | Anthropic, PBC | –
+
+## Closed Trades
+Average Trade Performance: **-20.5 %**2 closed trades
+
+Date Closed▲ | Date Opened▲ | Ticker▲ | Expiration Date▲ | Strike▲ | C/P/S▲ | Long or Short▲ | Entry Price▲ | Exit Price▲ | Percent Gain/Loss▲ | Notes▲
+
+Dec 3, 2026 | Jun 3, 2026 | [VSXY](https://finance.yahoo.com/quote/VSXY/) | 21 Jan 2028 | $40 | Call | Long | $43.01 | $38.50 | -10.5 % | –
+
+Aug 20, 2026 | Aug 3, 2026 | [MSTR](https://finance.yahoo.com/quote/MSTR/) | 18 Dec 2026 | $50 | Put | Long | $2.60 | $1.04 | -60.0 %
+`;
+  const r = S.parseSignalSheet(text);
+  assert.deepEqual(r.warnings, []);
+  assert.equal(r.open[0].type, 'stock');
+  assert.equal(r.open[0].targetShare, 500);
+  assert.equal(r.closed.length, 2);
+  assert.equal(r.closed[1].ticker, 'MSTR');
+});

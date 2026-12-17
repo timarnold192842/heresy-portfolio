@@ -169,7 +169,7 @@ Mobile-first; the same page on desktop.
   (retirement-plan activity, money-market sweeps). They are candidates only.
 * The desktop table keeps a previously saved column layout; the leaner default applies after
   Filters → Defaults.
-* The Ground truth report has only been exercised with the Asymmetric sheet.
+* The Ground truth report has been run against real Asymmetric data only. The parser also reads the Resource-style, Tactical Cashflow and Special Situations layouts (checked on sample pastes). Tactical Cashflow short legs are parsed but not compared, because the app stores them as legs on the long trade.
 
 ## 9. Open items
 

@@ -78,6 +78,7 @@
       pct: num(f.pct),
       hasNotes: f.notes === 'View'
     };
+    if (f.side) s.side = String(f.side).toLowerCase();
     s.key = identityKey(s);
     return s;
   }
@@ -129,6 +130,75 @@
     return idx.map((start, i) => body.slice(start, idx[i + 1] === undefined ? body.length : idx[i + 1]));
   }
 
+  const CELL_FIELD = {
+    'date opened': 'opened', 'date closed': 'closed', ticker: 'ticker', 'expiration date': 'exp', strike: 'strike', 'c/p/s': 'cp', 'call or put': 'cp',
+    'long or short': 'side', 'entry price': 'entry', 'target exit': 'target', 'short leg target': 'target', 'current price': 'price', 'exit price': 'exit',
+    'current gain/loss': 'pct', 'percent gain/loss': 'pct', 'target share price': 'targetShare', "today's share price": 'sharePrice',
+    'current share price': 'sharePrice', notes: 'notes', 'stock name': 'name', name: 'name', 'option symbol': 'symbol'
+  };
+
+  // Header-driven parse for pastes where cells are delimited (tabs, newlines or markdown pipes); copes with extra columns such as Long or Short.
+  function parseCellSheet(raw) {
+    const out = { open: [], closed: [], warnings: [] };
+    const dateRe = new RegExp(`(${DATE})[\\t\\r\\n ]*NEW(?![A-Za-z])`, 'g');
+    const t = decode(raw.replace(/\u2212/g, '-'))
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/\s\|\s/g, '\t').replace(/^\||\|\s*$/gm, '')
+      .replace(dateRe, '$1\u0001').replace(/(\d{4})\s*Expiring Soon/g, '$1');
+    const cells = t.split(/[\t\r\n]+/).map((c) => c.trim()).filter(Boolean);
+    const isDate = (c) => c != null && new RegExp(`^${DATE}\u0001?$`).test(c);
+    const hdrName = (c) => c.replace(/[▲▼↑↓]/g, '').trim().toLowerCase();
+    let openStart = -1;
+    let closedStart = -1;
+    cells.forEach((c, i) => {
+      if (/^Date Opened/.test(c) && openStart < 0 && !/^Date Closed/.test(cells[i - 1] || '')) openStart = i;
+      if (/^Date Closed/.test(c) && closedStart < 0) closedStart = i;
+    });
+    const rowsOf = (from, to, closed) => {
+      const rows = [];
+      let cur = null;
+      for (let i = from; i < to; i++) {
+        const startsRow = isDate(cells[i]) && (!closed || isDate(cells[i + 1]));
+        if (startsRow) { cur = []; rows.push(cur); }
+        if (cur) cur.push(cells[i]);
+      }
+      return rows;
+    };
+    const build = (hdr, rowCells, status) => {
+      const f = { status };
+      let isNew = false;
+      rowCells.forEach((c, i) => {
+        const key = CELL_FIELD[hdr[i]];
+        if (!key) return;
+        if (c.includes('\u0001')) { isNew = true; c = c.replace(/\u0001/g, ''); }
+        f[key] = c;
+      });
+      f.isNew = isNew;
+      if (!f.ticker || !f.cp) return null;
+      f.ticker = cleanTicker(f.ticker);
+      return buildSignal(f);
+    };
+    if (openStart >= 0) {
+      let end = cells.findIndex((c, i) => i > openStart && /^Option Symbol/.test(c));
+      const hdr = cells.slice(openStart, end + 1).map(hdrName);
+      const stop = cells.findIndex((c, i) => i > end && /^Closed Trades/.test(c));
+      const to = stop >= 0 ? stop : closedStart >= 0 ? closedStart : cells.length;
+      for (const row of rowsOf(end + 1, to, false)) {
+        const sig = build(hdr, row, 'open');
+        if (sig) out.open.push(sig); else out.warnings.push(`Could not parse open row: ${row.slice(0, 4).join(' ')}`);
+      }
+    }
+    if (closedStart >= 0) {
+      let first = closedStart;
+      while (first < cells.length && !(isDate(cells[first]) && isDate(cells[first + 1]))) first++;
+      const hdr = cells.slice(closedStart, first).map(hdrName);
+      for (const row of rowsOf(first, cells.length, true)) {
+        const sig = build(hdr, row, 'closed');
+        if (sig) out.closed.push(sig); else out.warnings.push(`Could not parse closed row: ${row.slice(0, 4).join(' ')}`);
+      }
+    }
+    return out;
+  }
+
   // Parse the pasted signal-sheet page (collapsed or tab/newline separated) into open and closed signals.
   function parseSignalSheet(text) {
     const out = { open: [], closed: [], updatedText: null, warnings: [] };
@@ -165,6 +235,16 @@
       }
       const claimed = /(\d+) closed trades/.exec(closedText);
       if (claimed && Number(claimed[1]) !== out.closed.length) out.warnings.push(`Sheet says ${claimed[1]} closed trades but parsed ${out.closed.length}`);
+    }
+    if (!out.open.length && !out.closed.length) {
+      const alt = parseCellSheet(text);
+      if (alt.open.length || alt.closed.length) {
+        const claimed = /(\d+) closed trades/.exec(text);
+        out.open = alt.open;
+        out.closed = alt.closed;
+        out.warnings = alt.warnings;
+        if (claimed && Number(claimed[1]) !== alt.closed.length) out.warnings.push(`Sheet says ${claimed[1]} closed trades but parsed ${alt.closed.length}`);
+      }
     }
     return out;
   }
@@ -335,8 +415,10 @@
     const o = Object.assign({ entryTolerancePct: 5 }, opts || {});
     const { category, today } = o;
     const sheetSigs = [];
-    for (const s of (parsed && parsed.open) || []) sheetSigs.push({ sig: s, state: 'open', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: null });
-    for (const s of (parsed && parsed.closed) || []) sheetSigs.push({ sig: s, state: 'closed', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: s.closed || null });
+    const isShort = (s) => s.side === 'short';
+    const shortLegs = [...((parsed && parsed.open) || []), ...((parsed && parsed.closed) || [])].filter(isShort).length;
+    for (const s of ((parsed && parsed.open) || []).filter((x) => !isShort(x))) sheetSigs.push({ sig: s, state: 'open', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: null });
+    for (const s of ((parsed && parsed.closed) || []).filter((x) => !isShort(x))) sheetSigs.push({ sig: s, state: 'closed', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: s.closed || null });
     const sigsByKey = new Map();
     for (const s of sheetSigs) {
       if (!sigsByKey.has(s.key)) sigsByKey.set(s.key, []);
@@ -464,8 +546,9 @@
       category,
       sheetUpdated: (parsed && parsed.updatedText) || null,
       counts: {
-        sheetOpen: ((parsed && parsed.open) || []).length,
-        sheetClosed: ((parsed && parsed.closed) || []).length,
+        sheetOpen: sheetSigs.filter((x) => x.state === 'open').length,
+        sheetClosed: sheetSigs.filter((x) => x.state === 'closed').length,
+        shortLegsSkipped: shortLegs,
         appOpen,
         appClosed: lotsIn.length - appOpen,
         matchedOpen: n('open_both'),
