@@ -8619,6 +8619,21 @@
                 return col => hiddenSet.has(col) ? ' class="column-hidden" style="display:none;"' : '';
             }
 
+            // Rows swapped in place can leave sticky-column tables with unpainted (white) cell backgrounds until hover; force one repaint after a burst of patches.
+            let repaintQueued = false;
+            function scheduleTableRepaint() {
+                if (repaintQueued) return;
+                repaintQueued = true;
+                setTimeout(() => {
+                    repaintQueued = false;
+                    document.querySelectorAll('table.trade-table').forEach(t => {
+                        t.style.transform = 'translateZ(0)';
+                        void t.offsetHeight;
+                        t.style.transform = '';
+                    });
+                }, 150);
+            }
+
             // Re-render in place every row (across all tables) bound to a market key.
             function patchRowsForKey(key) {
                 document.querySelectorAll(`tr[data-market-key="${key}"]`).forEach(tr => {
@@ -8629,6 +8644,7 @@
                     if (!trade) return;
                     tr.outerHTML = buildTradeRowHTML(trade, hideFromTable(table));
                 });
+                scheduleTableRepaint();
                 // Summary cards derive from these rows, so refresh them too — a card
                 // clears its spinner once none of its trades are still refreshing.
                 renderSummary();
