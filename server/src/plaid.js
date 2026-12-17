@@ -268,14 +268,69 @@ const note = (env, event, detail) =>
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const isoDate = d => d.toISOString().slice(0, 10);
 
+// ---------- Shared connections (read through the Paths Worker) ----------
+
+export async function sharedFetch(env, path, init = {}) {
+  if (!env.PATHS || !env.BRIDGE_KEY) return null;
+  try {
+    const res = await env.PATHS.fetch('https://paths.internal' + path, {
+      ...init,
+      headers: { 'content-type': 'application/json', 'x-bridge-key': env.BRIDGE_KEY }
+    });
+    if (res.status !== 200) {
+      await note(env, 'bridge-failed', `${path} ${res.status}`);
+      return null;
+    }
+    return await res.json();
+  } catch (e) {
+    await note(env, 'bridge-failed', `${path} ${e && e.message}`);
+    return null;
+  }
+}
+
+const sharedFilter = env => String(env.SHARED_INSTITUTIONS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const sharedMatches = (env, institution) => {
+  const f = sharedFilter(env);
+  return f.includes('*') || f.some(x => String(institution || '').toLowerCase().includes(x));
+};
+
+async function sharedItems(env) {
+  if (!sharedFilter(env).length) return [];
+  const d = await sharedFetch(env, '/api/internal/investments/items', { method: 'GET' });
+  return d && Array.isArray(d.items) ? d.items.filter(i => sharedMatches(env, i.institution)) : [];
+}
+
+const SHARED_NO_INVESTMENTS = ['ADDITIONAL_CONSENT_REQUIRED', 'PRODUCTS_NOT_SUPPORTED', 'NO_INVESTMENT_ACCOUNTS'];
+
+function friendlyError(err, code) {
+  if (code === 'PRODUCT_NOT_READY') return 'Plaid is still pulling data from this account. Try again in a minute or two.';
+  if (SHARED_NO_INVESTMENTS.includes(code)) return 'This connection was made in Paths without investment access. Reconnect it in Paths to share trades.';
+  return err;
+}
+
+// Normalize one item's raw Plaid data (holdings response + all transaction pages); used for own and shared items.
+function normalizeItem(broker, h, txPages) {
+  const itemHoldings = normalizeHoldings(h, broker);
+  const securities = [...(h.securities || []), ...txPages.securities];
+  const accounts = [...(h.accounts || []), ...txPages.accounts];
+  const itemTx = normalizeTransactions(txPages.transactions, securities, accounts, broker, itemHoldings.optionConvention);
+  const itemCash = normalizeCash(txPages.transactions, securities, accounts, broker);
+  const balances = (h.accounts || []).map(a => {
+    const b = a.balances || {};
+    return { source: broker, account: accountLabel(a), cash: b.available != null ? b.available : null, value: b.current != null ? b.current : null };
+  });
+  return { itemHoldings, itemTx, itemCash, balances };
+}
+
 // ---------- Sync ----------
 
 export async function runSync(env, { refresh = false, days = 730 } = {}) {
-  if (!isConfigured(env)) throw new PlaidError(503, { error_code: 'NOT_CONFIGURED', error_message: 'Plaid credentials are missing on the server.' });
+  const shared = await sharedItems(env);
+  if (!isConfigured(env) && !shared.length) throw new PlaidError(503, { error_code: 'NOT_CONFIGURED', error_message: 'Plaid credentials are missing on the server.' });
   days = Math.min(730, Math.max(1, Number(days) || 730));
   const end = new Date();
   const start = new Date(end.getTime() - days * 86400000);
-  const { results: rows } = await env.DB.prepare('SELECT * FROM plaid_item ORDER BY created_at').all();
+  const { results: rows } = isConfigured(env) ? await env.DB.prepare('SELECT * FROM plaid_item ORDER BY created_at').all() : { results: [] };
   const items = [], holdings = [], transactions = [], cash = [], balances = [];
 
   for (const item of rows) {
@@ -292,41 +347,32 @@ export async function runSync(env, { refresh = false, days = 730 } = {}) {
         }
       }
       const h = await plaidPost(env, '/investments/holdings/get', { access_token: token });
-      const itemHoldings = normalizeHoldings(h, item.broker);
-      const allTx = [];
-      const securities = [...(h.securities || [])];
-      const accounts = [...(h.accounts || [])];
+      const pages = { transactions: [], securities: [], accounts: [] };
       let offset = 0, total = Infinity;
       while (offset < total) {
         const t = await plaidPost(env, '/investments/transactions/get', {
           access_token: token, start_date: isoDate(start), end_date: isoDate(end), options: { count: 500, offset }
         });
         total = t.total_investment_transactions || 0;
-        securities.push(...(t.securities || []));
-        accounts.push(...(t.accounts || []));
+        pages.securities.push(...(t.securities || []));
+        pages.accounts.push(...(t.accounts || []));
         const batch = t.investment_transactions || [];
-        allTx.push(...batch);
+        pages.transactions.push(...batch);
         if (!batch.length) break;
         offset += batch.length;
       }
-      const itemTx = normalizeTransactions(allTx, securities, accounts, item.broker, itemHoldings.optionConvention);
-      const itemCash = normalizeCash(allTx, securities, accounts, item.broker);
+      const { itemHoldings, itemTx, itemCash, balances: itemBalances } = normalizeItem(item.broker, h, pages);
       holdings.push(...itemHoldings);
       transactions.push(...itemTx);
       cash.push(...itemCash);
-      for (const a of h.accounts || []) {
-        const b = a.balances || {};
-        balances.push({ source: item.broker, account: accountLabel(a), cash: b.available != null ? b.available : null, value: b.current != null ? b.current : null });
-      }
+      balances.push(...itemBalances);
       r.ok = true;
       r.holdings = itemHoldings.length;
       r.transactions = itemTx.length;
       r.cash = itemCash.length;
       r.synced_at = new Date().toISOString();
     } catch (err) {
-      r.error = err.code === 'PRODUCT_NOT_READY'
-        ? 'Plaid is still pulling data from this account. Try again in a minute or two.'
-        : (err.displayMessage || err.message);
+      r.error = friendlyError(err.displayMessage || err.message, err.code);
       r.error_code = err.code || null;
       if (['ITEM_LOGIN_REQUIRED', 'PENDING_EXPIRATION', 'PENDING_DISCONNECT'].includes(err.code)) r.needs_reauth = true;
       if (!(err instanceof PlaidError)) console.log('plaid sync error', item.item_id, err && err.message);
@@ -334,8 +380,38 @@ export async function runSync(env, { refresh = false, days = 730 } = {}) {
     items.push(r);
   }
 
+  const ownCount = items.length;
+  if (shared.length) {
+    const d = await sharedFetch(env, '/api/internal/investments', {
+      method: 'POST', body: JSON.stringify({ item_ids: shared.map(i => i.item_id), days, refresh })
+    });
+    for (const it of (d && d.items) || []) {
+      const broker = brokerName(it.institution);
+      const r = { item_id: 'paths:' + it.item_id, institution: it.institution, broker, shared: true, ok: false, holdings: 0, transactions: 0, cash: 0, refreshed: Boolean(it.refreshed), error: null, error_code: null, needs_reauth: false, synced_at: null };
+      if (it.refresh_error) r.refresh_error = it.refresh_error;
+      try {
+        if (!it.ok || !it.holdings) throw Object.assign(new Error(it.error || 'Paths could not read this connection.'), { code: it.error_code });
+        const n = normalizeItem(broker, it.holdings, { transactions: it.transactions || [], securities: it.securities || [], accounts: it.accounts || [] });
+        holdings.push(...n.itemHoldings);
+        transactions.push(...n.itemTx);
+        cash.push(...n.itemCash);
+        balances.push(...n.balances);
+        r.ok = true;
+        r.holdings = n.itemHoldings.length;
+        r.transactions = n.itemTx.length;
+        r.cash = n.itemCash.length;
+        r.synced_at = new Date().toISOString();
+      } catch (err) {
+        r.error = friendlyError(err.message, err.code);
+        r.error_code = err.code || null;
+        r.needs_reauth = Boolean(it.needs_login) || ['ITEM_LOGIN_REQUIRED', 'PENDING_EXPIRATION', 'PENDING_DISCONNECT'].includes(err.code);
+      }
+      items.push(r);
+    }
+  }
+
   const stmts = [];
-  for (const r of items) {
+  for (const r of items.slice(0, ownCount)) {
     if (r.ok) stmts.push(env.DB.prepare('UPDATE plaid_item SET last_synced_at = ?, needs_reauth = 0 WHERE item_id = ?').bind(Date.parse(r.synced_at), r.item_id));
     else if (r.needs_reauth) stmts.push(env.DB.prepare('UPDATE plaid_item SET needs_reauth = 1 WHERE item_id = ?').bind(r.item_id));
   }
@@ -358,6 +434,8 @@ export async function scheduledSync(env) {
 
 // ---------- Routes ----------
 
+const SHARED_ITEM = { error: 'shared_item', message: 'This connection is managed in Paths.' };
+
 export async function handlePlaid(request, env, url) {
   const path = url.pathname;
   const method = request.method;
@@ -365,7 +443,24 @@ export async function handlePlaid(request, env, url) {
   try {
     if (path === '/api/plaid/status' && method === 'GET') {
       const { results } = await env.DB.prepare('SELECT * FROM plaid_item ORDER BY created_at').all();
-      return json({ configured: isConfigured(env), env: plaidEnv(env), items: results.map(publicItem) });
+      const shared = await sharedItems(env);
+      let synced = new Map();
+      if (shared.length) {
+        const snap = await env.DB.prepare('SELECT body FROM plaid_snapshot WHERE id = 1').first();
+        try { synced = new Map(((snap && JSON.parse(snap.body).items) || []).map(i => [i.item_id, i.synced_at])); } catch { /* no snapshot */ }
+      }
+      const sharedOut = shared.map(i => ({
+        item_id: 'paths:' + i.item_id,
+        institution: i.institution,
+        institution_id: null,
+        broker: brokerName(i.institution),
+        accounts: (i.accounts || []).map(a => ({ name: a.mask ? `${a.name || 'Account'} …${a.mask}` : (a.name || 'Account'), type: a.type, subtype: a.subtype })),
+        created_at: null,
+        last_synced_at: synced.get('paths:' + i.item_id) || null,
+        needs_reauth: Boolean(i.needs_login),
+        shared: true
+      }));
+      return json({ configured: isConfigured(env) || sharedOut.length > 0, env: plaidEnv(env), items: [...results.map(publicItem), ...sharedOut] });
     }
 
     if (path === '/api/plaid/latest' && method === 'GET') {
@@ -376,6 +471,7 @@ export async function handlePlaid(request, env, url) {
     if (path === '/api/plaid/link-token' && method === 'POST') {
       const body = await readBody();
       const req = { client_name: 'Heresy Portfolio', user: { client_user_id: 'heresy-portfolio-owner' }, country_codes: ['US'], language: 'en' };
+      if (String(body.item_id || '').startsWith('paths:')) return json(SHARED_ITEM, 400);
       if (body.item_id) { // update mode: re-authenticate an existing login
         const item = await env.DB.prepare('SELECT token FROM plaid_item WHERE item_id = ?').bind(body.item_id).first();
         if (!item) return json({ error: 'item_not_found', message: 'That linked account no longer exists.' }, 404);
@@ -432,6 +528,7 @@ export async function handlePlaid(request, env, url) {
       return json({ item: publicItem(row), duplicate_of: dup ? dup.item_id : null });
     }
 
+    if (method === 'DELETE' && path.startsWith('/api/plaid/items/paths:')) return json(SHARED_ITEM, 400);
     const del = path.match(/^\/api\/plaid\/items\/([\w-]+)$/);
     if (del && method === 'DELETE') {
       const item = await env.DB.prepare('SELECT token FROM plaid_item WHERE item_id = ?').bind(del[1]).first();

@@ -8666,6 +8666,8 @@
                     msg.textContent = 'Checking for the account-linking server…';
                 } else if (!plaidState.items.length) {
                     msg.textContent = 'Link Schwab, Fidelity or E*TRADE to pull positions and trade history automatically. Nothing changes until you review and apply.';
+                } else if (plaidState.items.some(it => it.shared) && !plaidState.items.some(it => !it.shared)) {
+                    msg.textContent = 'Using your Schwab and Fidelity connections from Paths. Press Sync now to pull positions and trades.';
                 } else {
                     msg.textContent = '';
                 }
@@ -8677,13 +8679,13 @@
                         : 'Not synced yet';
                     return `<div class="plaid-item${it.needs_reauth ? ' needs-reauth' : ''}">
                         <div class="plaid-item-main">
-                            <b>${esc(it.institution)}</b>
+                            <b>${esc(it.institution)}</b>${it.shared ? ' <span class="muted small">via Paths</span>' : ''}
                             <span class="muted small">${esc(accts)}</span>
                         </div>
-                        <div class="plaid-item-meta small">${it.needs_reauth ? '<span class="warn-text">Sign-in expired — reconnect to keep syncing</span>' : `<span class="muted">${synced}</span>`}</div>
+                        <div class="plaid-item-meta small">${it.needs_reauth ? `<span class="warn-text">${it.shared ? 'Sign in again in Paths' : 'Sign-in expired — reconnect to keep syncing'}</span>` : `<span class="muted">${synced}</span>`}</div>
                         <div class="plaid-item-actions">
-                            ${it.needs_reauth ? `<button type="button" class="btn btn-primary btn-sm" data-plaid-reconnect="${esc(it.item_id)}">Reconnect</button>` : ''}
-                            <button type="button" class="btn btn-secondary btn-sm" data-plaid-unlink="${esc(it.item_id)}" aria-label="Unlink ${esc(it.institution)}">Unlink</button>
+                            ${it.shared ? '' : `${it.needs_reauth ? `<button type="button" class="btn btn-primary btn-sm" data-plaid-reconnect="${esc(it.item_id)}">Reconnect</button>` : ''}
+                            <button type="button" class="btn btn-secondary btn-sm" data-plaid-unlink="${esc(it.item_id)}" aria-label="Unlink ${esc(it.institution)}">Unlink</button>`}
                         </div>
                     </div>`;
                 }).join('');

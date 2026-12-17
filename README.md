@@ -32,6 +32,8 @@ Use **Import** (or **⋯ → Import / sync broker…**):
 - **Linked accounts (Plaid)** — link Schwab, Fidelity or E*TRADE once, then press **Sync now**. Positions and trades flow into the review list; nothing changes until you click **Apply**. New broker data the Worker has stored shows as **Import •**.
 - **CSV files** — per-broker instructions are in the dialog.
 
+**Shared connections via Paths:** if the Paths Worker already holds your Schwab/Fidelity logins, Heresy reads Investments data through a server-to-server bridge (service binding `PATHS`, secret `BRIDGE_KEY`, var `SHARED_INSTITUTIONS`) and no extra Plaid slot is used. Shared items show "via Paths" and are managed there.
+
 Plaid keys live only on the Worker (`PLAID_CLIENT_ID`, `PLAID_SECRET`); access tokens are stored encrypted. Plaid's free Trial plan allows 10 linked logins and unlinking does not free a slot — test in Sandbox first.
 
 ## Local development
