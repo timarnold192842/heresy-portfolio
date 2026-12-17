@@ -397,3 +397,9 @@ test('ground truth: app-only trade that is on another category sheet is flagged'
   assert.equal(r.rows[0].sheetCategory, 'Resource');
   assert.equal(r.counts.discrepancies, 1);
 });
+
+test('ground truth: ticker punctuation does not block a match', () => {
+  const s = sig({ ticker: 'BRK.B', key: 'BRK.B|2027-06-18|5|C', option_type: 'C', expiration: '2027-06-18', strike: 5, opened: '2026-11-01', entry: 10 });
+  const t = gopt({ ticker: 'BRKB', expiration: '06/18/2027', strike: 5, option_type: 'C', entry_date: '2026-11-02' });
+  assert.equal(gt({ open: [s] }, [t]).rows[0].status, 'open_both');
+});

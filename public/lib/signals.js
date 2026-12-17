@@ -162,6 +162,9 @@
   const isOpenTrade = (t, today) => !t.exit_date && !isExpiredTrade(t, today);
   const same = (a, b) => (typeof a === 'number' || typeof b === 'number' ? a != null && b != null && Math.abs(Number(a) - Number(b)) < 1e-9 : a === b);
 
+  // Matching key that ignores punctuation in the ticker (BRK.B on the sheet vs BRKB at the broker).
+  const matchKey = (k) => String(k).replace(/^[^|]*/, (t) => t.replace(/[.\-/\s]/g, ''));
+
   // Compare the sheet against the user's trades: held, not held, exit signals, and unmatched open trades.
   function reconcile(signals, trades, today) {
     const res = { held: [], notHeld: [], exitSignals: [], unmatchedOpen: [] };
@@ -318,8 +321,8 @@
     const o = Object.assign({ entryTolerancePct: 5 }, opts || {});
     const { category, today } = o;
     const sheetSigs = [];
-    for (const s of (parsed && parsed.open) || []) sheetSigs.push({ sig: s, state: 'open', key: s.key || identityKey(s), opened: s.opened, closed: null });
-    for (const s of (parsed && parsed.closed) || []) sheetSigs.push({ sig: s, state: 'closed', key: s.key || identityKey(s), opened: s.opened, closed: s.closed || null });
+    for (const s of (parsed && parsed.open) || []) sheetSigs.push({ sig: s, state: 'open', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: null });
+    for (const s of (parsed && parsed.closed) || []) sheetSigs.push({ sig: s, state: 'closed', key: matchKey(s.key || identityKey(s)), opened: s.opened, closed: s.closed || null });
     const sigsByKey = new Map();
     for (const s of sheetSigs) {
       if (!sigsByKey.has(s.key)) sigsByKey.set(s.key, []);
@@ -330,7 +333,7 @@
     (trades || []).forEach((t, idx) => {
       if (!t || isCashflow(t)) return;
       const expiredUnrecorded = !t.exit_date && isExpiredTrade(t, today);
-      const lot = { idx, trade: t, key: identityKey(t), open: !t.exit_date && !expiredUnrecorded, expiredUnrecorded };
+      const lot = { idx, trade: t, key: matchKey(identityKey(t)), open: !t.exit_date && !expiredUnrecorded, expiredUnrecorded };
       if (t.category === category) lotsIn.push(lot);
       else {
         if (!lotsOther.has(lot.key)) lotsOther.set(lot.key, []);
@@ -417,7 +420,7 @@
     for (const [cat, sh] of Object.entries(o.otherSheets || {})) {
       if (cat === category || !sh) continue;
       for (const [list, state] of [[sh.open, 'open'], [sh.closed, 'closed']]) {
-        for (const x of list || []) otherSigs.push({ cat, sig: { sig: x, state, key: x.key || identityKey(x), opened: x.opened, closed: state === 'closed' ? x.closed || null : null } });
+        for (const x of list || []) otherSigs.push({ cat, sig: { sig: x, state, key: matchKey(x.key || identityKey(x)), opened: x.opened, closed: state === 'closed' ? x.closed || null : null } });
       }
     }
     for (const lots of orphanGroups.values()) {
